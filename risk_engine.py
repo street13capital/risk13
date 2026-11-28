@@ -42,12 +42,16 @@ resize_terminal_window = True
 
 # enable entry detection and execution
 # including heuristics to flip strategy
-# when there are consecutive loss(es)
+# when there are consecutive trade losses
+# defined by heuristics lookback number
 enable_auto_trade_entry_testing = True
 enable_auto_trade_place_trades = True
-auto_trade_reverse_signals = False
 auto_trade_heuristics_switch = True
 auto_trade_heuristics_lookback = 1
+
+# flag to track if reverse signal
+# init True, market mostly ranging
+auto_trade_reverse_signals = True
 
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
@@ -117,7 +121,7 @@ display_trade_size = True
 # show current account equity
 display_max_balance = True
 display_balance = True
-display_equity = True
+display_equity = False
 
 # show current symbol trend bias
 # based on EMAs on 5-min chart
@@ -180,7 +184,7 @@ elif light_trading_enabled:
 # define major forex pairs for stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
 
-# stops to limit loss and protect profit
+# various stops to limit loss and protect profit
 
 # for eg if price moved +0.382R and goes back,
 # exit breakeven to avoid cut at normal cutloss.
@@ -770,16 +774,15 @@ try:
                         # in case there are future heuristic logic to be applied to the dataset
                         if auto_trade_heuristics_switch:
                             # heuristics logic to decide whether to flip trading strategy
-                            temp_balance_list = []
                             consecutive_losses = 0
                             for n in range(auto_trade_heuristics_lookback):
                                 if len(account_balance_history[selected_trade_symbol]) > (n + 1):
                                     if (account_balance_history[selected_trade_symbol][-1-n] - \
                                     account_balance_history[selected_trade_symbol][-2-n]) < 0:
                                         consecutive_losses += 1
-
                             if consecutive_losses == auto_trade_heuristics_lookback:
                                 # reverse trade strategy and reset account balance history
+                                # need reset for symbol to restart counting consecutive losses
                                 auto_trade_reverse_signals = not auto_trade_reverse_signals
                                 account_balance_history[selected_trade_symbol] = []
 
@@ -810,17 +813,19 @@ try:
                                 signal_to_execute = 'BUY'
                         else:
                             signal_to_execute = trade_entry_signal
+
                         # avoid placing trades where exchanges and symbols are closed
-                        # in this case, avoid 2000 to 0000 UTC reasonable window
-                        # even if accounting for daylight savings changes
+                        # in this case, avoid the 2000 to 0000 UTC reasonable window
+                        # applies even if accounting for daylight savings changes
                         if enable_auto_trade_place_trades and \
-                        datetime.now(timezone.utc).hour >= 20:
+                        datetime.now(timezone.utc).hour < 20:
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:
                                 current_risk_floor = weekly_risk_floor
                             else:
                                 current_risk_floor = daily_risk_floor
+
                             # basic check on account balance if 2x of stop loss inc margin
                             # don't factor cut_loss_multiplier to get more conservative value
                             # use min amount fallback in account to prevent denial of service
@@ -838,6 +843,7 @@ try:
                                     account_balance_history[selected_trade_symbol].\
                                         append(account.balance)
                                 trade_position_open[selected_trade_symbol] = True
+
                         with open('entry_signals.txt', mode='a', newline='') as f:
                             writer = csv.writer(f)
                             writer.writerow([(datetime.now(timezone.utc) + \
