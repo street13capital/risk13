@@ -45,7 +45,7 @@ resize_terminal_window = True
 # when there are consecutive loss(es)
 enable_auto_trade_entry_testing = True
 enable_auto_trade_place_trades = True
-auto_trade_reverse_signals = True
+auto_trade_reverse_signals = False
 auto_trade_heuristics_switch = True
 auto_trade_heuristics_lookback = 1
 
@@ -90,7 +90,7 @@ disable_adding_trades = True
 # cut at fraction of trade risk instead
 # as price hit -0.382R before +0.382R
 # so it might mean the bias is wrong
-enable_tight_cut_loss = False
+enable_tight_cut_loss = True
 if enable_tight_cut_loss:
     cut_loss_multiplier = 0.382
 else: 
@@ -754,6 +754,7 @@ try:
                 last_entry_checked_bucket = current_entry_bucket
                 positions = mt5.positions_get(default_trade_symbol)
                 if positions is None or len(positions) == 0:
+
                     # if no position when state has position means position closed
                     # thus collect P&L data for auto-trading heuristics input
                     # mt5-mac package has history function but don't work
@@ -761,8 +762,12 @@ try:
                         account = mt5.account_info() # positions might cut from earlier call
                         trade_position_open[selected_trade_symbol] = False
                         account_balance_history[selected_trade_symbol].append(account.balance)
+                        closed_trade_pnl = account_balance_history[selected_trade_symbol][-1] \
+                            - account_balance_history[selected_trade_symbol][-2]
 
                         # heuristics-based switching by checking if algo mismatches market state
+                        # the account balance history and clean-up is handled out of below block
+                        # in case there are future heuristic logic to be applied to the dataset
                         if auto_trade_heuristics_switch:
                             # heuristics logic to decide whether to flip trading strategy
                             temp_balance_list = []
@@ -772,14 +777,13 @@ try:
                                     if (account_balance_history[selected_trade_symbol][-1-n] - \
                                     account_balance_history[selected_trade_symbol][-2-n]) < 0:
                                         consecutive_losses += 1
+
                             if consecutive_losses == auto_trade_heuristics_lookback:
                                 # reverse trade strategy and reset account balance history
                                 auto_trade_reverse_signals = not auto_trade_reverse_signals
                                 account_balance_history[selected_trade_symbol] = []
 
                         # remove the impact of position closure for symbol on other symbols
-                        closed_trade_pnl = account_balance_history[selected_trade_symbol][-1] \
-                            - account_balance_history[selected_trade_symbol][-2]
                         for symbol in range(len(watchlist_symbols)):
                             if symbol == selected_trade_symbol:
                                 pass # skip current selected symbol
@@ -810,7 +814,7 @@ try:
                         # in this case, avoid 2000 to 0000 UTC reasonable window
                         # even if accounting for daylight savings changes
                         if enable_auto_trade_place_trades and \
-                        datetime.now(timezone.utc).hour < 20:
+                        datetime.now(timezone.utc).hour >= 20:
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:
