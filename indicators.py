@@ -10,6 +10,7 @@ class FastEMAEngine:
         self.lookback = lookback
 
         self.last_bar_time = 0
+        self_ema3_closed = None
         self.ema13_closed = None
         self.ema44_closed = None
         self.ema78_closed = None
@@ -34,7 +35,7 @@ class FastEMAEngine:
         """Loads full 999 bars from MT5 (used at startup and after any disconnect/sleep gap)."""
         bars = mt5.copy_rates_from_pos(self.symbol, self.tf, 0, self.lookback)
         if bars is None or len(bars) < 300:
-            raise RuntimeError(f"Error loading {self.lookback} bars for {self.symbol}")
+            raise RuntimeError(f"Error loading price history for {self.symbol}")
 
         # Ensure oldest-to-newest order (index 0 is timestamp, index 4 is close)
         if bars[0][0] > bars[-1][0]:
@@ -43,6 +44,7 @@ class FastEMAEngine:
         # Exclude currently forming candle (bars[-1]) so closed EMAs are locked
         closed_closes = np.array([b[4] for b in bars[:-1]], dtype=np.float64)
 
+        self.ema3_closed = self._compute_series_with_tail(closed_closes, 3, 1)[-1]
         self.ema13_closed = self._compute_series_with_tail(closed_closes, 13, 1)[-1]
         self.ema44_closed = self._compute_series_with_tail(closed_closes, 44, 1)[-1]
         tail_78 = self._compute_series_with_tail(closed_closes, 78, 4)
@@ -55,6 +57,7 @@ class FastEMAEngine:
         """Pure in-memory math (< 0.002 ms). Zero MT5 bridge calls."""
 
         # Live forming-candle EMAs (3 multiplications)
+        ema3 = (2.0 / 4.0) * live_price + (1.0 - 2.0 / 4.0) * self.ema3_closed
         ema13 = (2.0 / 14.0) * live_price + (1.0 - 2.0 / 14.0) * self.ema13_closed
         ema44 = (2.0 / 45.0) * live_price + (1.0 - 2.0 / 45.0) * self.ema44_closed
         ema78 = (2.0 / 79.0) * live_price + (1.0 - 2.0 / 79.0) * self.ema78_closed
@@ -67,6 +70,7 @@ class FastEMAEngine:
         )
 
         return {
+            "ema3": ema3,
             "ema13": ema13,
             "ema44": ema44,
             "ema78": ema78,
@@ -86,6 +90,7 @@ class FastEMAEngine:
                 self.warmup()  # Full 999-bar reload on gap/disconnect
             elif time_diff == self.tf_seconds:
                 prev_close = float(latest[-2][4])
+                self.ema3_closed = (2.0 / 4.0) * prev_close + (1.0 - 2.0 / 4.0) * self.ema3_closed
                 self.ema13_closed = (2.0 / 14.0) * prev_close + (1.0 - 2.0 / 14.0) * self.ema13_closed
                 self.ema44_closed = (2.0 / 45.0) * prev_close + (1.0 - 2.0 / 45.0) * self.ema44_closed
                 self.ema78_closed = (2.0 / 79.0) * prev_close + (1.0 - 2.0 / 79.0) * self.ema78_closed
