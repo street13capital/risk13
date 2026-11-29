@@ -796,7 +796,7 @@ try:
                                 auto_trade_reverse_signals = not auto_trade_reverse_signals
                                 account_balance_history[selected_trade_symbol] = []
                             if auto_trade_snooze_enabled:
-                                if symbol_consecutive_losses[selected_trade_symbol] ==
+                                if symbol_consecutive_losses[selected_trade_symbol] == \
                                 auto_trade_snooze_threshold:
                                     symbol_snooze_time[selected_trade_symbol] = \
                                         time.monotonic() + auto_trade_snooze_seed_delay
