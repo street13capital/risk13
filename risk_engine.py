@@ -49,6 +49,13 @@ enable_auto_trade_place_trades = True
 auto_trade_heuristics_switch = True
 auto_trade_heuristics_lookback = 1
 
+# snooze on consecutive threshold losses
+# because market is just taking money away
+# from the trade strategies at the moment
+auto_trade_snooze_enabled = True
+auto_trade_snooze_threshold = 3
+auto_trade_snooze_seed_delay = 1800 
+
 # flag to track if reverse signal
 # init True, market mostly ranging
 auto_trade_reverse_signals = True
@@ -94,7 +101,7 @@ disable_adding_trades = True
 # cut at fraction of trade risk instead
 # as price hit -0.382R before +0.382R
 # so it might mean the bias is wrong
-enable_tight_cut_loss = True
+enable_tight_cut_loss = False
 if enable_tight_cut_loss:
     cut_loss_multiplier = 0.382
 else: 
@@ -170,7 +177,9 @@ trade_peak_profit = [0] * len(watchlist_symbols)
 # define lists to track trades P&L for symbols
 # for heuristics purpose of automated entries
 account_balance_history = [[]] * len(watchlist_symbols)
-trade_position_open = [False] * len(watchlist_symbols) 
+trade_position_open = [False] * len(watchlist_symbols)
+symbol_snooze_time = [0] * len(watchlist_symbols)
+symbol_consecutive_losses = [0] * len(watchlist_symbols)
 
 # load selected trade symbol parameters
 default_trade_symbol = watchlist_symbols[selected_trade_symbol][0]
@@ -780,11 +789,19 @@ try:
                                     if (account_balance_history[selected_trade_symbol][-1-n] - \
                                     account_balance_history[selected_trade_symbol][-2-n]) < 0:
                                         consecutive_losses += 1
+                                        symbol_consecutive_losses[selected_trade_symbol] += 1
                             if consecutive_losses == auto_trade_heuristics_lookback:
                                 # reverse trade strategy and reset account balance history
                                 # need reset for symbol to restart counting consecutive losses
                                 auto_trade_reverse_signals = not auto_trade_reverse_signals
                                 account_balance_history[selected_trade_symbol] = []
+                            if auto_trade_snooze_enabled:
+                                if symbol_consecutive_losses[selected_trade_symbol] ==
+                                auto_trade_snooze_threshold:
+                                    symbol_snooze_time[selected_trade_symbol] = \
+                                        time.monotonic() + auto_trade_snooze_seed_delay
+                                    auto_trade_snooze_seed_delay *= 2 # apply to all symbols
+                                    symbol_consecutive_losses[selected_trade_symbol] = 0
 
                         # remove the impact of position closure for symbol on other symbols
                         for symbol in range(len(watchlist_symbols)):
@@ -817,8 +834,10 @@ try:
                         # avoid placing trades where exchanges and symbols are closed
                         # in this case, avoid the 2000 to 0000 UTC reasonable window
                         # applies even if accounting for daylight savings changes
+                        # also avoid placing trades during symbol snooze period
                         if enable_auto_trade_place_trades and \
-                        datetime.now(timezone.utc).hour < 20:
+                        (datetime.now(timezone.utc).hour < 20) and \
+                        (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:
