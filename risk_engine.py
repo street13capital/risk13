@@ -450,19 +450,19 @@ def ema_rejection_setup(symbol):
     else:
         return 'WAIT'
 
-def check_diverging_emas(current_emas, previous_emas)
+def check_diverging_emas(current_emas, previous_emas):
     return (abs(current_emas['ema13'] - current_emas['ema44']) > \
             abs(previous_emas['ema13'] - previous_emas['ema44'])) and \
            (abs(current_emas['ema44'] - current_emas['ema78']) > \
             abs(previous_emas['ema44'] - previous_emas['ema78']))
 
-def check_converging_emas(current_emas, previous_emas)
+def check_converging_emas(current_emas, previous_emas):
     return (abs(current_emas['ema13'] - current_emas['ema44']) < \
             abs(previous_emas['ema13'] - previous_emas['ema44'])) and \
            (abs(current_emas['ema44'] - current_emas['ema78']) < \
             abs(previous_emas['ema44'] - previous_emas['ema78'])) 
 
-def ema_breakout_setup(symbol)
+def ema_breakout_setup(symbol):
     # - expanding universe setup 
     # - overshooting boundary 
 
