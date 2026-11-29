@@ -20,14 +20,14 @@ import atexit
 
 # parameters for intraday risk engine
 
-# micro trading option to trade 1/10 size
-# for testing and development of engine
-micro_trading_enabled = False
-
 # light trading option to trade 1/2 size
 # for testing and developing of engine
 # micro trading will override this
 light_trading_enabled = True
+
+# micro trading option to trade 1/10 size
+# for testing and development of engine
+micro_trading_enabled = False
 
 # time-based daily risk allocation
 # trading window in UTC 24h format
@@ -56,13 +56,13 @@ auto_trade_snooze_enabled = True
 auto_trade_snooze_threshold = 3
 auto_trade_snooze_seed_delay = 1800 
 
-# flag to track if reverse signal
-# init True, market mostly ranging
+# flag to track if reverse trade signal
+# default True as market is mostly ranging
 auto_trade_reverse_signals = True
 
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
-# by sending failed orders repeatedly
+# when sending failed orders repeatedly
 account_autotrade_minimum_balance = 5
 
 # obviously need below override to run code block
@@ -71,7 +71,7 @@ if enable_auto_trade_place_trades:
     enable_auto_trade_entry_testing = True
     distributed_daily_risk = True
 # parameter to check at each timeframe
-# eg 1-min, not every sub-second loop
+# eg 1-min, not at every sub-second loop
 last_entry_checked_bucket = -1
 
 # enable keys to long, short, close trades
@@ -95,7 +95,7 @@ capital_park_in_bank = 0
 # enable block against countertrend trades
 block_countertrend_trades = True
 
-# disable adding of trades to cap risk
+# disable adding of trades to limit risk
 disable_adding_trades = True
 
 # cut at fraction of trade risk instead
@@ -264,6 +264,13 @@ if swing_trading_mode:
     breakeven_stop = False
     profit_stop = False
     protective_stop = False
+
+    # disable automated trading entries obviously
+    enable_auto_trade_entry_testing = False
+    enable_auto_trade_place_trades = False
+    auto_trade_heuristics_switch = False
+    auto_trade_snooze_enabled = False
+    auto_trade_reverse_signals = False
 
 # how often to check account status
 polling_period_in_sec = 0.125
@@ -763,7 +770,10 @@ try:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
-            if current_entry_bucket != last_entry_checked_bucket:
+            # skip first pass because can trigger trade on cold data
+            if last_entry_checked_bucket == -1:
+                last_entry_checked_bucket = current_entry_bucket
+            elif current_entry_bucket != last_entry_checked_bucket:
                 last_entry_checked_bucket = current_entry_bucket
                 positions = mt5.positions_get(default_trade_symbol)
                 if positions is None or len(positions) == 0:
@@ -772,8 +782,8 @@ try:
                     # thus collect P&L data for auto-trading heuristics input
                     # mt5-mac package has history function but don't work
                     if trade_position_open[selected_trade_symbol]:
-                        account = mt5.account_info() # positions might cut from earlier call
                         trade_position_open[selected_trade_symbol] = False
+                        account = mt5.account_info() # positions might cut from earlier call
                         account_balance_history[selected_trade_symbol].append(account.balance)
                         closed_trade_pnl = account_balance_history[selected_trade_symbol][-1] \
                             - account_balance_history[selected_trade_symbol][-2]
@@ -789,13 +799,16 @@ try:
                                     if (account_balance_history[selected_trade_symbol][-1-n] - \
                                     account_balance_history[selected_trade_symbol][-2-n]) < 0:
                                         consecutive_losses += 1
-                                        symbol_consecutive_losses[selected_trade_symbol] += 1
                             if consecutive_losses == auto_trade_heuristics_lookback:
                                 # reverse trade strategy and reset account balance history
                                 # need reset for symbol to restart counting consecutive losses
                                 auto_trade_reverse_signals = not auto_trade_reverse_signals
                                 account_balance_history[selected_trade_symbol] = []
                             if auto_trade_snooze_enabled:
+                                if closed_trade_pnl < 0:
+                                    symbol_consecutive_losses[selected_trade_symbol] += 1
+                                else:
+                                    symbol_consecutive_losses[selected_trade_symbol] = 0
                                 if symbol_consecutive_losses[selected_trade_symbol] == \
                                 auto_trade_snooze_threshold:
                                     symbol_snooze_time[selected_trade_symbol] = \
@@ -833,8 +846,8 @@ try:
 
                         # avoid placing trades where exchanges and symbols are closed
                         # in this case, avoid the 2000 to 0000 UTC reasonable window
-                        # applies even if accounting for daylight savings changes
-                        # also avoid placing trades during symbol snooze period
+                        # it applies even if accounting for daylight savings changes
+                        # also, avoid placing trades during symbol snooze period
                         if enable_auto_trade_place_trades and \
                         (datetime.now(timezone.utc).hour < 20) and \
                         (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
