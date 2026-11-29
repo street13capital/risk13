@@ -450,6 +450,50 @@ def ema_rejection_setup(symbol):
     else:
         return 'WAIT'
 
+def check_diverging_emas(current_emas, previous_emas)
+    return (abs(current_emas['ema13'] - current_emas['ema44']) > \
+            abs(previous_emas['ema13'] - previous_emas['ema44'])) and \
+           (abs(current_emas['ema44'] - current_emas['ema78']) > \
+            abs(previous_emas['ema44'] - previous_emas['ema78']))
+
+def check_converging_emas(current_emas, previous_emas)
+    return (abs(current_emas['ema13'] - current_emas['ema44']) < \
+            abs(previous_emas['ema13'] - previous_emas['ema44'])) and \
+           (abs(current_emas['ema44'] - current_emas['ema78']) < \
+            abs(previous_emas['ema44'] - previous_emas['ema78'])) 
+
+def ema_breakout_setup(symbol)
+    # - expanding universe setup 
+    # - overshooting boundary 
+
+    tick = mt5.symbol_info_tick(symbol)
+    ema_data = ema_engine.fast_live_only(tick.bid)
+    if symbol in previous_emas_for_symbols:
+        emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
+    else:
+        emas_are_diverging = False
+    previous_emas_for_symbols[symbol] = ema_data
+
+    latest_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
+    if latest_candles is not None and len(latest_candles) == 3:
+        if latest_candles[0][0] > latest_candles[-1][0]:
+            latest_candles = latest_candles[::-1]
+
+    established_uptrend = ema_data['ema3'] > ema_data['ema13'] > \
+                          ema_data['ema44'] > ema_data['ema78']
+    established_downtrend = ema_data['ema3'] < ema_data['ema13'] < \
+                            ema_data['ema44'] < ema_data['ema78']
+
+    if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
+    and established_uptrend and emas_are_diverging:
+        return 'BUY'
+    elif price_zone_change(symbol, 'ema3', 'BELOW', latest_candles) \
+    and established_downtrend and emas_are_diverging:
+        return 'SELL'
+
+    return 'WAIT'
+
 # 1) connect to local MT5 instance running on macOS.
 # using python keyring to securely store credentials,
 # then continue with other initialisation prepwork.
@@ -549,6 +593,9 @@ ema_engine = FastEMAEngine(default_trade_symbol,
     trend_bias_timeframes[selected_trade_timeframe][1],
     tf_seconds=trend_bias_timeframes[selected_trade_timeframe][2])
 last_emas_checked_bucket = -1
+
+# store previous EMAs to check if diverging or converging
+previous_emas_for_symbols = {}
 
 # 3) risk engine loop based on polling_period_in_sec
 try:
@@ -833,9 +880,10 @@ try:
                                             temp_balance_list.pop())
 
                     # now run signal check, sanity checks, execution and logging
+                    # firstly check the bigger trend ema_rejection_setup for signal
                     trade_entry_signal = ema_rejection_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
-                        # handle trading reverse of signal because algo mismatches market state
+                        # handle trading reverse of signal when algo mismatches market state
                         if auto_trade_reverse_signals:
                             if trade_entry_signal == 'BUY':
                                 signal_to_execute = 'SELL'
@@ -843,7 +891,14 @@ try:
                                 signal_to_execute = 'BUY'
                         else:
                             signal_to_execute = trade_entry_signal
+                        entry_cut_loss_multiplier = 1.0 # default stop loss for timeframe
+                    else:
+                        # if no signal, check smaller trend ema_breakout_setup for signal
+                        trade_entry_signal = ema_breakout_setup(default_trade_symbol)
+                        signal_to_execute = trade_entry_signal
+                        entry_cut_loss_multiplier = 0.5 # half the stop loss for timeframe
 
+                    if trade_entry_signal != 'WAIT':
                         # avoid placing trades where exchanges and symbols are closed
                         # in this case, avoid the 2000 to 0000 UTC reasonable window
                         # it applies even if accounting for daylight savings changes
@@ -868,7 +923,8 @@ try:
                             and (account.equity > account_autotrade_minimum_balance):
                                 lot_size = next_trade_size
                                 open_new_trade(default_trade_symbol, signal_to_execute, \
-                                    lot_size, sl_pips=default_stop_loss_pips * cut_loss_multiplier)
+                                    lot_size, sl_pips=default_stop_loss_pips * \
+                                    cut_loss_multiplier * entry_cut_loss_multiplier)
                                 print('[' + signal_to_execute + ' ORDER SENT]')
                                 # make initial baseline reference for account balance
                                 if len(account_balance_history[selected_trade_symbol]) == 0:
