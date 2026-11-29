@@ -35,7 +35,7 @@ class FastEMAEngine:
         """Loads full 999 bars from MT5 (used at startup and after any disconnect/sleep gap)."""
         bars = mt5.copy_rates_from_pos(self.symbol, self.tf, 0, self.lookback)
         if bars is None or len(bars) < 300:
-            raise RuntimeError(f"Error loading price history for {self.symbol}")
+            raise RuntimeError(f"[ERROR LOADING {self.symbol} PRICE HISTORY]")
 
         # Ensure oldest-to-newest order (index 0 is timestamp, index 4 is close)
         if bars[0][0] > bars[-1][0]:
