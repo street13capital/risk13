@@ -895,7 +895,14 @@ try:
                     else:
                         # if no signal, check smaller trend ema_breakout_setup for signal
                         trade_entry_signal = ema_breakout_setup(default_trade_symbol)
-                        signal_to_execute = trade_entry_signal
+                        # duplicate the trading reverse signal code here to adjust separately
+                        if auto_trade_reverse_signals:
+                            if trade_entry_signal == 'BUY':
+                                signal_to_execute = 'SELL'
+                            elif trade_entry_signal == 'SELL':
+                                signal_to_execute = 'BUY'
+                        else:
+                            signal_to_execute = trade_entry_signal
                         entry_cut_loss_multiplier = 0.5 # half the stop loss for timeframe
 
                     if trade_entry_signal != 'WAIT':
