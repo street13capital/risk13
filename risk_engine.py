@@ -463,8 +463,9 @@ def check_converging_emas(current_emas, previous_emas):
             abs(previous_emas['ema44'] - previous_emas['ema78'])) 
 
 def ema_breakout_setup(symbol):
-    # - expanding universe setup 
-    # - overshooting boundary 
+    # - expanding universe setup
+    # - overshooting boundary
+    # - stars are lined up
 
     tick = mt5.symbol_info_tick(symbol)
     ema_data = ema_engine.fast_live_only(tick.bid)
@@ -493,6 +494,56 @@ def ema_breakout_setup(symbol):
         return 'SELL'
 
     return 'WAIT'
+
+def momentum_setup(symbol):
+    # - missing gravity setup
+    # - pass escape velocity
+    # - entering into space
+
+    latest_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
+    if latest_candles is not None and len(latest_candles) == 3:
+        if latest_candles[0][0] > latest_candles[-1][0]:
+            latest_candles = latest_candles[::-1]
+
+    # initialise to 0 on first run for the symbol
+    if symbol not in total_continuous_candles:
+        total_continuous_candles[symbol] = 0
+
+    # first handle the case of fresh count
+    if total_continuous_candles[symbol] == 0:
+        if latest_candles[1].close > latest_candles[0].close:
+            total_continuous_candles[symbol] = 1
+        elif latest_candles[1].close < latest_candles[0].close:
+            total_continuous_candles[symbol] = -1
+
+    # then handle the uptrending scenario
+    elif total_continuous_candles[symbol] > 0:
+        if latest_candles[1].close >= latest_candles[0].close:
+            total_continuous_candles[symbol] += 1
+        elif latest_candles[1].close >= latest_candles[0].open:
+            total_continuous_candles[symbol] +=1
+        else:
+            total_continuous_candles[symbol] = -1
+
+    # then handle the downtrending scenario
+    elif total_continuous_candles[symbol] < 0:
+        if latest_candles[1].close <= latest_candles[0].close:
+            total_continuous_candles[symbol] -= 1
+        elif latest_candles[1].close <= latest_candles[0].open:
+            total_continuous_candles[symbol] -= -1
+        else:
+            total_continuous_candles[symbol] = 1
+
+    # give signals on hitting 10 and reset count
+    if total_continuous_candles[symbol] == 10:
+        total_continuous_candles[symbol] = 0
+        return 'BUY'
+    elif total_continuous_candles[symbol] == -10:
+        total_continuous_candles[symbol] = 0
+        return 'SELL'
+    else:
+        return 'WAIT'
 
 # 1) connect to local MT5 instance running on macOS.
 # using python keyring to securely store credentials,
@@ -596,6 +647,9 @@ last_emas_checked_bucket = -1
 
 # store previous EMAs to check if diverging or converging
 previous_emas_for_symbols = {}
+
+# store continous candlesticks count for momentum setup
+total_continuous_candles = {}
 
 # store the latest auto trade setup for various symbols
 latest_trade_for_symbols = {}
@@ -839,8 +893,7 @@ try:
                             - account_balance_history[selected_trade_symbol][-2]
 
                         # evaluate flipping and snoozing only for ema_rejection_setup
-                        if latest_trade_for_symbols[selected_trade_symbol] \
-                        != 'ema_rejection_setup':
+                        if latest_trade_for_symbols[default_trade_symbol] != 'ema_rejection_setup':
                             account_balance_history[selected_trade_symbol].pop()
                         # heuristics-based switching by checking if algo mismatches market state
                         # the account balance history and clean-up is handled out of below block
@@ -887,7 +940,8 @@ try:
                                             temp_balance_list.pop())
 
                     # now run signal check, sanity checks, execution and logging
-                    # firstly check the bigger trend ema_rejection_setup for signal
+                    # firstly check the bigger trend ema_rejection_setup() for signal
+                    # that setup detects the start of a new trend or continuation
                     trade_entry_signal = ema_rejection_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'ema_rejection_setup'
@@ -901,12 +955,21 @@ try:
                             signal_to_execute = trade_entry_signal
                         entry_cut_loss_multiplier = 1.0
                     else:
-                        # if no signal, check smaller trend ema_breakout_setup for signal
+                        # if no signal, check the smaller trend ema_breakout_setup() for signal
+                        # that setup detects mid trend continuation after ema_rejection_setup()
                         trade_entry_signal = ema_breakout_setup(default_trade_symbol)
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'ema_breakout_setup'
                             signal_to_execute = trade_entry_signal
                             entry_cut_loss_multiplier = 1.0
+                        else:
+                            # if no signal, check momentum using momentum_setup() for signal
+                            # that setup detects a strong directional trend to enter it
+                            trade_entry_signal = momentum_setup(default_trade_symbol)
+                            if trade_entry_signal != 'WAIT':
+                                latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
+                                signal_to_execute = trade_entry_signal
+                                entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
                         # avoid placing trades where exchanges and symbols are closed
