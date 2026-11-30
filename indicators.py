@@ -97,5 +97,18 @@ class FastEMAEngine:
                 self.ema78_closed_hist.append(self.ema78_closed)
                 self.last_bar_time = newest_time
 
-        return self.fast_live_only(live_price)
+        # Non-repainting 3-bar slope of 78 EMA (points per bar)
+        slope78 = (
+            (self.ema78_closed_hist[-1] - self.ema78_closed_hist[0]) / 3.0
+            if len(self.ema78_closed_hist) == 4
+            else 0.0
+        )
+
+        return {
+            "ema3": self.ema3_closed,
+            "ema13": self.ema13_closed,
+            "ema44": self.ema44_closed,
+            "ema78": self.ema78_closed,
+            "slope78": slope78,
+        }
 

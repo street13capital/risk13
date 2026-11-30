@@ -754,7 +754,11 @@ try:
             current_emas_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
             if current_emas_bucket != last_emas_checked_bucket:
+                # unbundle calls because trade setup detection need
+                # previously closed EMA values not current candle
+                # or it will skew detection thresholds wrongly
                 ema_data = ema_engine.update(tick.bid)
+                ema_data = ema_engine.fast_live_only(tick.bid)
                 last_emas_checked_bucket = current_emas_bucket
             else:
                 ema_data = ema_engine.fast_live_only(tick.bid)
