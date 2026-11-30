@@ -597,6 +597,9 @@ last_emas_checked_bucket = -1
 # store previous EMAs to check if diverging or converging
 previous_emas_for_symbols = {}
 
+# store the latest auto trade setup for various symbols
+latest_trade_for_symbols = {}
+
 # 3) risk engine loop based on polling_period_in_sec
 try:
     while True:
@@ -835,10 +838,14 @@ try:
                         closed_trade_pnl = account_balance_history[selected_trade_symbol][-1] \
                             - account_balance_history[selected_trade_symbol][-2]
 
+                        # evaluate flipping and snoozing only for ema_rejection_setup
+                        if latest_trade_for_symbols[selected_trade_symbol] \
+                        != 'ema_rejection_setup':
+                            account_balance_history[selected_trade_symbol].pop()
                         # heuristics-based switching by checking if algo mismatches market state
                         # the account balance history and clean-up is handled out of below block
                         # in case there are future heuristic logic to be applied to the dataset
-                        if auto_trade_heuristics_switch:
+                        elif auto_trade_heuristics_switch:
                             # heuristics logic to decide whether to flip trading strategy
                             consecutive_losses = 0
                             for n in range(auto_trade_heuristics_lookback):
@@ -883,6 +890,7 @@ try:
                     # firstly check the bigger trend ema_rejection_setup for signal
                     trade_entry_signal = ema_rejection_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
+                        latest_trade_for_symbols[default_trade_symbol] = 'ema_rejection_setup'
                         # handle trading reverse of signal when algo mismatches market state
                         if auto_trade_reverse_signals:
                             if trade_entry_signal == 'BUY':
@@ -891,19 +899,14 @@ try:
                                 signal_to_execute = 'BUY'
                         else:
                             signal_to_execute = trade_entry_signal
-                        entry_cut_loss_multiplier = 1.0 # default stop loss for timeframe
+                        entry_cut_loss_multiplier = 1.0
                     else:
                         # if no signal, check smaller trend ema_breakout_setup for signal
                         trade_entry_signal = ema_breakout_setup(default_trade_symbol)
-                        # duplicate the trading reverse signal code here to adjust separately
-                        if auto_trade_reverse_signals:
-                            if trade_entry_signal == 'BUY':
-                                signal_to_execute = 'SELL'
-                            elif trade_entry_signal == 'SELL':
-                                signal_to_execute = 'BUY'
-                        else:
+                        if trade_entry_signal != 'WAIT':
+                            latest_trade_for_symbols[default_trade_symbol] = 'ema_breakout_setup'
                             signal_to_execute = trade_entry_signal
-                        entry_cut_loss_multiplier = 0.5 # half the stop loss for timeframe
+                            entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
                         # avoid placing trades where exchanges and symbols are closed
