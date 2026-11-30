@@ -939,36 +939,37 @@ try:
                                         account_balance_history[symbol].append(\
                                             temp_balance_list.pop())
 
-                    # now run signal check, sanity checks, execution and logging
-                    # firstly check the bigger trend ema_rejection_setup() for signal
-                    # that setup detects the start of a new trend or continuation
-                    trade_entry_signal = ema_rejection_setup(default_trade_symbol)
+                    # now run signal checks, sanity checks, execution and logging
+                    # firstly check for momentum using momentum_setup() for signal
+                    # that setup detects a strong directional trend to enter it
+                    trade_entry_signal = momentum_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
-                        latest_trade_for_symbols[default_trade_symbol] = 'ema_rejection_setup'
-                        # handle trading reverse of signal when algo mismatches market state
-                        if auto_trade_reverse_signals:
-                            if trade_entry_signal == 'BUY':
-                                signal_to_execute = 'SELL'
-                            elif trade_entry_signal == 'SELL':
-                                signal_to_execute = 'BUY'
-                        else:
-                            signal_to_execute = trade_entry_signal
+                        latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
+                        signal_to_execute = trade_entry_signal
                         entry_cut_loss_multiplier = 1.0
                     else:
-                        # if no signal, check the smaller trend ema_breakout_setup() for signal
-                        # that setup detects mid trend continuation after ema_rejection_setup()
+                        # secondly check the smaller trend ema_breakout_setup() for signal
+                        # that setup detects mid trend continuation post ema_rejection_setup()
                         trade_entry_signal = ema_breakout_setup(default_trade_symbol)
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'ema_breakout_setup'
                             signal_to_execute = trade_entry_signal
                             entry_cut_loss_multiplier = 1.0
                         else:
-                            # if no signal, check momentum using momentum_setup() for signal
-                            # that setup detects a strong directional trend to enter it
-                            trade_entry_signal = momentum_setup(default_trade_symbol)
+                            # thirdly check the bigger trend ema_rejection_setup() for signal
+                            # that setup detects the start of a new trend or continuation
+                            trade_entry_signal = ema_rejection_setup(default_trade_symbol)
                             if trade_entry_signal != 'WAIT':
-                                latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
-                                signal_to_execute = trade_entry_signal
+                                latest_trade_for_symbols[default_trade_symbol] = \
+                                    'ema_rejection_setup'
+                                # handle trading reverse of signal when algo mismatches market
+                                if auto_trade_reverse_signals:
+                                    if trade_entry_signal == 'BUY':
+                                        signal_to_execute = 'SELL'
+                                    elif trade_entry_signal == 'SELL':
+                                        signal_to_execute = 'BUY'
+                                else:
+                                    signal_to_execute = trade_entry_signal
                                 entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
