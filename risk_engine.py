@@ -417,8 +417,6 @@ def ema_rejection_setup(symbol):
     # - entering sea zone
     # - direction of sea
 
-    tick = mt5.symbol_info_tick(symbol)
-    ema_data = ema_engine.fast_live_only(tick.bid)
     current_trend_bias = get_current_trend(symbol)
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
@@ -467,8 +465,6 @@ def ema_breakout_setup(symbol):
     # - overshooting boundary
     # - stars are lined up
 
-    tick = mt5.symbol_info_tick(symbol)
-    ema_data = ema_engine.fast_live_only(tick.bid)
     if symbol in previous_emas_for_symbols:
         emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
     else:
@@ -493,7 +489,8 @@ def ema_breakout_setup(symbol):
     and established_downtrend and emas_are_diverging:
         return 'SELL'
 
-    return 'WAIT'
+    else:
+        return 'WAIT'
 
 def momentum_setup(symbol):
     # - missing gravity setup
@@ -893,8 +890,10 @@ try:
                             - account_balance_history[selected_trade_symbol][-2]
 
                         # evaluate flipping and snoozing only for ema_rejection_setup
+                        # for other setups remove the account balance history added in
                         if latest_trade_for_symbols[default_trade_symbol] != 'ema_rejection_setup':
                             account_balance_history[selected_trade_symbol].pop()
+
                         # heuristics-based switching by checking if algo mismatches market state
                         # the account balance history and clean-up is handled out of below block
                         # in case there are future heuristic logic to be applied to the dataset
@@ -939,9 +938,11 @@ try:
                                         account_balance_history[symbol].append(\
                                             temp_balance_list.pop())
 
-                    # now run signal checks, sanity checks, execution and logging
+                    # now do trade signal checks, sanity checks, execution and logging
                     # firstly check for momentum using momentum_setup() for signal
                     # that setup detects a strong directional trend to enter it
+                    # define signal_to_execute and entry_cut_loss_multiplier
+                    # independently for granular control of different setups
                     trade_entry_signal = momentum_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
