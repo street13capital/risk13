@@ -519,7 +519,7 @@ def momentum_setup(symbol):
         if latest_candles[1].close >= latest_candles[0].close:
             total_continuous_candles[symbol] += 1
         elif latest_candles[1].close >= latest_candles[0].open:
-            total_continuous_candles[symbol] +=1
+            total_continuous_candles[symbol] += 1
         else:
             total_continuous_candles[symbol] = -1
 
@@ -528,7 +528,7 @@ def momentum_setup(symbol):
         if latest_candles[1].close <= latest_candles[0].close:
             total_continuous_candles[symbol] -= 1
         elif latest_candles[1].close <= latest_candles[0].open:
-            total_continuous_candles[symbol] -= -1
+            total_continuous_candles[symbol] -= 1
         else:
             total_continuous_candles[symbol] = 1
 
@@ -766,6 +766,7 @@ try:
             if display_trend_bias:
                 current_trend_bias = get_current_trend(default_trade_symbol)
                 trend_bias_text = '\nBias:    ' + current_trend_bias + '\n'
+                # + 'Momentum ' + str(total_continuous_candles[default_trade_symbol]) + '\n'
                 # + ' ' + f'{ema_data['ema44']:.2f}' + ' ' + f'{ema_data['ema78']:.2f}' + '\n'
             else:
                 trend_bias_text = '\n'
