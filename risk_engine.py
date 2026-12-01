@@ -41,14 +41,15 @@ total_trading_sessions = 5
 resize_terminal_window = True
 
 # enable entry detection and execution
+enable_auto_trade_entry_testing = True
+enable_auto_trade_place_trades = True
+
 # including heuristics to flip strategy
 # when there are consecutive trade losses
 # defined by heuristics lookback number
-enable_auto_trade_entry_testing = True
-enable_auto_trade_place_trades = True
+# thi is for the ema_rejection_setup()
 auto_trade_heuristics_switch = True
 auto_trade_heuristics_lookback = 1
-
 # snooze on consecutive threshold losses
 # because market is just taking money away
 # from the trade strategies at the moment
@@ -59,6 +60,12 @@ auto_trade_snooze_seed_delay = 1800
 # flag to track if reverse trade signal
 # default True as market is mostly ranging
 auto_trade_reverse_signals = True
+
+# aggressive mode for ema_breakout_setup()
+# by ignoring the impact of larger 77ema
+# this catches sharp reversals below it
+# where it's not aligned to other emas
+aggressive_expanding_universe = True
 
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
@@ -449,16 +456,24 @@ def ema_rejection_setup(symbol):
         return 'WAIT'
 
 def check_diverging_emas(current_emas, previous_emas):
-    return (abs(current_emas['ema13'] - current_emas['ema44']) > \
-            abs(previous_emas['ema13'] - previous_emas['ema44'])) and \
-           (abs(current_emas['ema44'] - current_emas['ema78']) > \
-            abs(previous_emas['ema44'] - previous_emas['ema78']))
+    if aggressive_expanding_universe:
+        return (abs(current_emas['ema13'] - current_emas['ema44']) > \
+                abs(previous_emas['ema13'] - previous_emas['ema44']))
+    else:
+        return (abs(current_emas['ema13'] - current_emas['ema44']) > \
+                abs(previous_emas['ema13'] - previous_emas['ema44'])) and \
+               (abs(current_emas['ema44'] - current_emas['ema78']) > \
+                abs(previous_emas['ema44'] - previous_emas['ema78']))
 
 def check_converging_emas(current_emas, previous_emas):
-    return (abs(current_emas['ema13'] - current_emas['ema44']) < \
-            abs(previous_emas['ema13'] - previous_emas['ema44'])) and \
-           (abs(current_emas['ema44'] - current_emas['ema78']) < \
-            abs(previous_emas['ema44'] - previous_emas['ema78'])) 
+    if aggressive_expanding_universe:
+        return (abs(current_emas['ema13'] - current_emas['ema44']) < \
+                abs(previous_emas['ema13'] - previous_emas['ema44']))
+    else:
+        return (abs(current_emas['ema13'] - current_emas['ema44']) < \
+                abs(previous_emas['ema13'] - previous_emas['ema44'])) and \
+               (abs(current_emas['ema44'] - current_emas['ema78']) < \
+                abs(previous_emas['ema44'] - previous_emas['ema78'])) 
 
 def ema_breakout_setup(symbol):
     # - expanding universe setup
@@ -477,10 +492,14 @@ def ema_breakout_setup(symbol):
         if latest_candles[0][0] > latest_candles[-1][0]:
             latest_candles = latest_candles[::-1]
 
-    established_uptrend = ema_data['ema3'] > ema_data['ema13'] > \
-                          ema_data['ema44'] > ema_data['ema78']
-    established_downtrend = ema_data['ema3'] < ema_data['ema13'] < \
-                            ema_data['ema44'] < ema_data['ema78']
+    if aggressive_expanding_universe:
+        established_uptrend = ema_data['ema3'] > ema_data['ema13'] > ema_data['ema44']
+        established_downtrend = ema_data['ema3'] < ema_data['ema13'] < ema_data['ema44']
+    else:
+        established_uptrend = ema_data['ema3'] > ema_data['ema13'] > \
+                              ema_data['ema44'] > ema_data['ema78']
+        established_downtrend = ema_data['ema3'] < ema_data['ema13'] < \
+                                ema_data['ema44'] < ema_data['ema78']
 
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
     and established_uptrend and emas_are_diverging:
