@@ -47,7 +47,7 @@ enable_auto_trade_place_trades = True
 # including heuristics to flip strategy
 # when there are consecutive trade losses
 # defined by heuristics lookback number
-# thi is for the ema_rejection_setup()
+# this is for the ema_rejection_setup()
 auto_trade_heuristics_switch = True
 auto_trade_heuristics_lookback = 1
 # snooze on consecutive threshold losses
@@ -66,6 +66,12 @@ auto_trade_reverse_signals = True
 # this catches sharp reversals below it
 # where it's not aligned to other emas
 aggressive_expanding_universe = True
+
+# filtering for ema_breakout_setup()
+# if breakout loss, skip next breakout
+# chance of failure higher than baseline
+breakout_loss_cooldown_enabled = True
+have_breakout_loss_recently = False
 
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
@@ -217,7 +223,7 @@ breakeven_setting = 0.382
 # the percentage is at how much of target
 # after hitting before locking in profits.
 # if 1.0 too easily triggered with 1 tick.
-profit_stop = True
+profit_stop = False
 profit_stop_percentage = 0.618
 profit_setting = [0.618, 0.786, 1.0, 1.25]
 
@@ -480,6 +486,8 @@ def ema_breakout_setup(symbol):
     # - overshooting boundary
     # - stars are lined up
 
+    global have_breakout_loss_recently
+
     if symbol in previous_emas_for_symbols:
         emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
     else:
@@ -501,13 +509,23 @@ def ema_breakout_setup(symbol):
         established_downtrend = ema_data['ema3'] < ema_data['ema13'] < \
                                 ema_data['ema44'] < ema_data['ema78']
 
+    # have to do the breakout loss cool down logic here so that
+    # the ema rejection setup will be checked in the main loop
+    # even if the trade signal is ignored at ema breakout setup
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
     and established_uptrend and emas_are_diverging:
-        return 'BUY'
+        if breakout_loss_cooldown_enabled and have_breakout_loss_recently:
+            have_breakout_loss_recently = False
+            return 'WAIT'
+        else:
+            return 'BUY'
     elif price_zone_change(symbol, 'ema3', 'BELOW', latest_candles) \
     and established_downtrend and emas_are_diverging:
-        return 'SELL'
-
+        if breakout_loss_cooldown_enabled and have_breakout_loss_recently:
+            have_breakout_loss_recently = False
+            return 'WAIT'
+        else:
+            return 'SELL'
     else:
         return 'WAIT'
 
@@ -927,7 +945,16 @@ try:
                         # for other setups remove the account balance history added in
                         if latest_trade_for_symbols[default_trade_symbol] != 'ema_rejection_setup':
                             account_balance_history[selected_trade_symbol].pop()
+                            # below block is specifically for ema_breakout_setup
+                            # to skip a breakout trade after a losing breakout trade
+                            # because the chance of a failure is higher than normal
+                            # this reduces cost by averting a likely losing trade
+                            if latest_trade_for_symbols[default_trade_symbol] == \
+                            'ema_breakout_setup':
+                                if breakout_loss_cooldown_enabled and (closed_trade_pnl < 0):
+                                    have_breakout_loss_recently = True
 
+                        # below block is for ema_rejection_setup to reverse signals accordingly
                         # heuristics-based switching by checking if algo mismatches market state
                         # the account balance history and clean-up is handled out of below block
                         # in case there are future heuristic logic to be applied to the dataset
