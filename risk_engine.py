@@ -40,6 +40,9 @@ total_trading_sessions = 5
 # reduce terminal size to fit output
 resize_terminal_window = True
 
+# show debug info for algo trading
+show_auto_trade_debug_info = True
+
 # enable entry detection and execution
 enable_auto_trade_entry_testing = True
 enable_auto_trade_place_trades = True
@@ -610,6 +613,8 @@ if resize_terminal_window:
         terminal_rows += 1
     if display_trend_bias:
         terminal_rows += 1
+    if show_auto_trade_debug_info:
+        terminal_rows += 8
     original_term_size = os.get_terminal_size()
     sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
     sys.stdout.flush()
@@ -809,8 +814,21 @@ try:
             if display_trend_bias:
                 current_trend_bias = get_current_trend(default_trade_symbol)
                 trend_bias_text = '\nBias:    ' + current_trend_bias + '\n'
-                # + 'Momentum ' + str(total_continuous_candles[default_trade_symbol]) + '\n'
-                # + ' ' + f'{ema_data['ema44']:.2f}' + ' ' + f'{ema_data['ema78']:.2f}' + '\n'
+                if show_auto_trade_debug_info:
+                    if default_trade_symbol not in total_continuous_candles:
+                        total_continuous_candles[default_trade_symbol] = 0
+                    if default_trade_symbol not in latest_trade_for_symbols:
+                        latest_trade_for_symbols[default_trade_symbol] = 'Automated Trading'
+                    snooze_minutes_left = max(0, \
+                        round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
+                    trend_bias_text += '\n[' + \
+                    latest_trade_for_symbols[default_trade_symbol] + ']\n' + \
+                    'Momentum candles: ' + str(total_continuous_candles[default_trade_symbol]) + \
+                    '\n' + 'Breakout loss: ' + str(have_breakout_loss_recently) + '\n' + \
+                    'Reverse signal: ' + str(auto_trade_reverse_signals) + '\n' + \
+                    'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
+                    '\n' + 'Snooze minutes: ' + str(snooze_minutes_left) + '\n'
+                    # f'{ema_data['ema44']:.2f}' + ' ' + f'{ema_data['ema78']:.2f}' + '\n'
             else:
                 trend_bias_text = '\n'
             if display_max_balance:
