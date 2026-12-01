@@ -280,7 +280,7 @@ risk_data_file = 'risk_engine.txt'
 
 # log intraday equity for viewing
 log_intraday_equity = True
-display_equity_curve = True
+display_equity_curve = False
 
 # obviously need to log to display
 if display_equity_curve:
@@ -492,7 +492,7 @@ def ema_breakout_setup(symbol):
     else:
         return 'WAIT'
 
-def momentum_setup(symbol):
+def momentum_count(symbol):
     # - missing gravity setup
     # - pass escape velocity
     # - entering into space
@@ -504,6 +504,7 @@ def momentum_setup(symbol):
             latest_candles = latest_candles[::-1]
 
     # initialise to 0 on first run for the symbol
+    global total_continuous_candles
     if symbol not in total_continuous_candles:
         total_continuous_candles[symbol] = 0
 
@@ -531,6 +532,11 @@ def momentum_setup(symbol):
             total_continuous_candles[symbol] -= 1
         else:
             total_continuous_candles[symbol] = 1
+
+def momentum_setup(symbol):
+    # - momentum_count() has counting logic
+    # - momentum_setup() fires the trigger
+    # - need counting even with position
 
     # give signals on hitting 10 and reset count
     if total_continuous_candles[symbol] == 10:
@@ -881,6 +887,10 @@ try:
                 last_entry_checked_bucket = current_entry_bucket
             elif current_entry_bucket != last_entry_checked_bucket:
                 last_entry_checked_bucket = current_entry_bucket
+
+                # counting for momentum candles before if block because
+                # the counting should continue even with open position
+                momentum_count(default_trade_symbol)
                 positions = mt5.positions_get(default_trade_symbol)
                 if positions is None or len(positions) == 0:
 
