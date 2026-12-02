@@ -199,6 +199,7 @@ account_balance_history = [[]] * len(watchlist_symbols)
 symbol_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_snooze_time = [0] * len(watchlist_symbols)
 have_breakout_loss_recently = [False] * len(watchlist_symbols)
+breakout_pre_trade_balance[0] * len(watchlist_symbols)
 
 # load selected trade symbol parameters
 default_trade_symbol = watchlist_symbols[selected_trade_symbol][0]
@@ -1001,7 +1002,9 @@ try:
                             # this reduces cost by averting a likely losing trade
                             if latest_trade_for_symbols[default_trade_symbol] == \
                             'ema_breakout_setup':
-                                if breakout_loss_cooldown_enabled and (closed_trade_pnl < 0):
+                                breakout_trade_pnl = account.balance - \
+                                    breakout_pre_trade_balance[selected_trade_symbol]
+                                if breakout_loss_cooldown_enabled and (breakout_trade_pnl < 0):
                                     have_breakout_loss_recently[selected_trade_symbol] = True
 
                         # below block is for ema_rejection_setup to reverse signals accordingly
@@ -1115,6 +1118,10 @@ try:
                                 if len(account_balance_history[selected_trade_symbol]) == 0:
                                     account_balance_history[selected_trade_symbol].\
                                         append(account.balance)
+                                if latest_trade_for_symbols[default_trade_symbol] == \
+                                'ema_breakout_setup':
+                                    breakout_pre_trade_balance[selected_trade_symbol] = \
+                                        account.balance
                                 trade_position_open[selected_trade_symbol] = True
 
                         with open('entry_signals.txt', mode='a', newline='') as f:
