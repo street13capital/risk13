@@ -76,6 +76,9 @@ aggressive_expanding_universe = True
 breakout_loss_cooldown_enabled = True
 have_breakout_loss_recently = False
 
+# threshold to trigger momentum signal
+momentum_setup_candles_threshold = 10
+
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
 # when sending failed orders repeatedly
@@ -410,14 +413,14 @@ def get_current_trend(symbol):
 
 def price_zone_change(symbol, boundary, direction, latest_candles):
     if direction == 'ABOVE':
-        if latest_candles[0].close < ema_data[boundary] \
+        if latest_candles[0].close < previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1].close > ema_data[boundary]:
             return True
         else:
             return False
 
     elif direction == 'BELOW':
-        if latest_candles[0].close > ema_data[boundary] \
+        if latest_candles[0].close > previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1].close < ema_data[boundary]:
             return True
         else:
@@ -443,24 +446,29 @@ def ema_rejection_setup(symbol):
 
     if price_zone_change(symbol, 'ema13', 'ABOVE', latest_candles) \
     and (current_trend_bias == 'BULLISH'):
-        return 'BUY'
+        ema_rejection_setup_signal = 'BUY'
     elif price_zone_change(symbol, 'ema44', 'ABOVE', latest_candles) \
     and (current_trend_bias == 'BULLISH'):
-        return 'BUY'
+        ema_rejection_setup_signal = 'BUY'
     elif price_zone_change(symbol, 'ema78', 'ABOVE', latest_candles) \
     and (current_trend_bias == 'BULLISH'):
-        return 'BUY'
+        ema_rejection_setup_signal = 'BUY'
 
     elif price_zone_change(symbol, 'ema13', 'BELOW', latest_candles) \
     and (current_trend_bias == 'BEARISH'):
-        return 'SELL'
+        ema_rejection_setup_signal = 'SELL'
     elif price_zone_change(symbol, 'ema44', 'BELOW', latest_candles) \
     and (current_trend_bias == 'BEARISH'):
-        return 'SELL'
+        ema_rejection_setup_signal = 'SELL'
     elif price_zone_change(symbol, 'ema78', 'BELOW', latest_candles) \
     and (current_trend_bias == 'BEARISH'):
-        return 'SELL'
+        ema_rejection_setup_signal = 'SELL'
+    else:
+        return 'WAIT'
 
+    # return back the BUY or SELL signal only if not in snooze period 
+    if (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
+        return ema_rejection_setup_signal
     else:
         return 'WAIT'
 
@@ -490,12 +498,7 @@ def ema_breakout_setup(symbol):
     # - stars are lined up
 
     global have_breakout_loss_recently
-
-    if symbol in previous_emas_for_symbols:
-        emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
-    else:
-        emas_are_diverging = False
-    previous_emas_for_symbols[symbol] = ema_data
+    emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
@@ -562,7 +565,10 @@ def momentum_count(symbol):
         elif latest_candles[1].close >= latest_candles[0].open:
             total_continuous_candles[symbol] += 1
         else:
-            total_continuous_candles[symbol] = -1
+            if (latest_candles[0].close - latest_candles[0].open) >= 0:
+                total_continuous_candles[symbol] = -1
+            else:
+                total_continuous_candles[symbol] = -2
 
     # then handle the downtrending scenario
     elif total_continuous_candles[symbol] < 0:
@@ -571,20 +577,32 @@ def momentum_count(symbol):
         elif latest_candles[1].close <= latest_candles[0].open:
             total_continuous_candles[symbol] -= 1
         else:
-            total_continuous_candles[symbol] = 1
+            if (latest_candles[0].close - latest_candles[0].open) <= 0:
+                total_continuous_candles[symbol] = 1
+            else:
+                total_continuous_candles[symbol] = 2
 
 def momentum_setup(symbol):
     # - momentum_count() has counting logic
     # - momentum_setup() fires the trigger
     # - need counting even with position
 
+    # momentum_setup_candles_threshold default 10
     # give signals on hitting 10 and reset count
-    if total_continuous_candles[symbol] == 10:
+    # the > 10 and < -10 is to handle cases where
+    # there is already open position at 10th count
+    if total_continuous_candles[symbol] == momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
         return 'BUY'
-    elif total_continuous_candles[symbol] == -10:
+    elif total_continuous_candles[symbol] > momentum_setup_candles_threshold:
+        total_continuous_candles[symbol] = 0
+        return 'WAIT'
+    elif total_continuous_candles[symbol] == -momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
         return 'SELL'
+    elif total_continuous_candles[symbol] < -momentum_setup_candles_threshold:
+        total_continuous_candles[symbol] = 0
+        return 'WAIT'
     else:
         return 'WAIT'
 
@@ -614,7 +632,7 @@ if resize_terminal_window:
     if display_trend_bias:
         terminal_rows += 1
     if show_auto_trade_debug_info:
-        terminal_rows += 8
+        terminal_rows += 12
     original_term_size = os.get_terminal_size()
     sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
     sys.stdout.flush()
@@ -802,14 +820,18 @@ try:
             current_emas_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
             if current_emas_bucket != last_emas_checked_bucket:
-                # unbundle calls because trade setup detection need
+                # take note that trade setup detection will need
                 # previously closed EMA values not current candle
                 # or it will skew detection thresholds wrongly
-                ema_data = ema_engine.update(tick.bid)
-                ema_data = ema_engine.fast_live_only(tick.bid)
+                if default_trade_symbol in previous_emas_for_symbols:
+                    previous_emas_for_symbols[default_trade_symbol] = ema_data
+                    ema_data = ema_engine.update()
+                else:
+                    ema_data = ema_engine.update()
+                    previous_emas_for_symbols[default_trade_symbol] = ema_data
                 last_emas_checked_bucket = current_emas_bucket
             else:
-                ema_data = ema_engine.fast_live_only(tick.bid)
+                ema_data = ema_engine.fast_live_only()
 
             if display_trend_bias:
                 current_trend_bias = get_current_trend(default_trade_symbol)
@@ -827,8 +849,11 @@ try:
                     '\n' + 'Breakout loss: ' + str(have_breakout_loss_recently) + '\n' + \
                     'Reverse signal: ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes: ' + str(snooze_minutes_left) + '\n'
-                    # f'{ema_data['ema44']:.2f}' + ' ' + f'{ema_data['ema78']:.2f}' + '\n'
+                    '\n' + 'Snooze minutes: ' + str(snooze_minutes_left) + '\n' + \
+                    '3EMA: '  + f'{ema_data['ema3']:.2f}' + '\n' + \
+                    '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
+                    '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
+                    '78EMA: ' + f'{ema_data['ema78']:.2f}' + '\n'
             else:
                 trend_bias_text = '\n'
             if display_max_balance:
@@ -1058,8 +1083,7 @@ try:
                         # it applies even if accounting for daylight savings changes
                         # also, avoid placing trades during symbol snooze period
                         if enable_auto_trade_place_trades and \
-                        (datetime.now(timezone.utc).hour < 20) and \
-                        (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
+                        (datetime.now(timezone.utc).hour < 20):
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:

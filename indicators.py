@@ -77,7 +77,7 @@ class FastEMAEngine:
             "slope78": slope78,
         }
 
-    def update(self, live_price: float) -> dict:
+    def update(self) -> dict:
         """O(1) update on normal ticks. Full 999-bar reload if connection gap occurred."""
         latest = mt5.copy_rates_from_pos(self.symbol, self.tf, 0, 2)
         if latest is not None and len(latest) == 2:
