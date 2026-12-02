@@ -199,6 +199,7 @@ account_balance_history = [[]] * len(watchlist_symbols)
 symbol_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_snooze_time = [0] * len(watchlist_symbols)
 have_breakout_loss_recently = [False] * len(watchlist_symbols)
+breakout_pre_trade_balance = [0] * len(watchlist_symbols)
 
 # load selected trade symbol parameters
 default_trade_symbol = watchlist_symbols[selected_trade_symbol][0]
@@ -498,6 +499,7 @@ def ema_breakout_setup(symbol):
     # - stars are lined up
 
     global have_breakout_loss_recently
+    current_trend_bias = get_current_trend(symbol)
     emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
@@ -519,14 +521,14 @@ def ema_breakout_setup(symbol):
     # the ema rejection setup will be checked in the main loop
     # even if the trade signal is ignored at ema breakout setup
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
-    and established_uptrend and emas_are_diverging:
+    and established_uptrend and emas_are_diverging and (current_trend_bias == 'BULLISH'):
         if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
         else:
             return 'BUY'
     elif price_zone_change(symbol, 'ema3', 'BELOW', latest_candles) \
-    and established_downtrend and emas_are_diverging:
+    and established_downtrend and emas_are_diverging and (current_trend_bias == 'BEARISH'):
         if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
@@ -632,7 +634,7 @@ if resize_terminal_window:
     if display_trend_bias:
         terminal_rows += 1
     if show_auto_trade_debug_info:
-        terminal_rows += 12
+        terminal_rows += 8
     original_term_size = os.get_terminal_size()
     sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
     sys.stdout.flush()
@@ -830,8 +832,6 @@ try:
                     ema_data = ema_engine.update()
                     previous_emas_for_symbols[default_trade_symbol] = ema_data
                 last_emas_checked_bucket = current_emas_bucket
-            else:
-                ema_data = ema_engine.fast_live_only(tick.bid)
 
             if display_trend_bias:
                 current_trend_bias = get_current_trend(default_trade_symbol)
@@ -851,15 +851,15 @@ try:
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
                     'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
-                    '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
-                    '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
-                    '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
-                    '78EMA: ' + f'{ema_data['ema78']:.2f}' + '\n' + \
-                    f'{previous_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
-                    f'{previous_emas_for_symbols[default_trade_symbol]['ema13']:.2f}' + '\n' + \
-                    f'{previous_emas_for_symbols[default_trade_symbol]['ema44']:.2f}' + '\n' + \
-                    f'{previous_emas_for_symbols[default_trade_symbol]['ema78']:.2f}' + '\n'
+                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n'
+                    # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
+                    # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
+                    # '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
+                    # '78EMA: ' + f'{ema_data['ema78']:.2f}' + '\n' + \
+                    # f'{previous_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
+                    # f'{previous_emas_for_symbols[default_trade_symbol]['ema13']:.2f}' + '\n' + \
+                    # f'{previous_emas_for_symbols[default_trade_symbol]['ema44']:.2f}' + '\n' + \
+                    # f'{previous_emas_for_symbols[default_trade_symbol]['ema78']:.2f}' + '\n'
 
             else:
                 trend_bias_text = '\n'
@@ -969,10 +969,7 @@ try:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
-            # skip first pass because can trigger trade on cold data
-            if last_entry_checked_bucket == -1:
-                last_entry_checked_bucket = current_entry_bucket
-            elif current_entry_bucket != last_entry_checked_bucket:
+            if current_entry_bucket != last_entry_checked_bucket:
                 last_entry_checked_bucket = current_entry_bucket
 
                 # counting for momentum candles before if block because
@@ -1001,7 +998,9 @@ try:
                             # this reduces cost by averting a likely losing trade
                             if latest_trade_for_symbols[default_trade_symbol] == \
                             'ema_breakout_setup':
-                                if breakout_loss_cooldown_enabled and (closed_trade_pnl < 0):
+                                breakout_trade_pnl = account.balance - \
+                                    breakout_pre_trade_balance[selected_trade_symbol]
+                                if breakout_loss_cooldown_enabled and (breakout_trade_pnl < 0):
                                     have_breakout_loss_recently[selected_trade_symbol] = True
 
                         # below block is for ema_rejection_setup to reverse signals accordingly
@@ -1115,6 +1114,10 @@ try:
                                 if len(account_balance_history[selected_trade_symbol]) == 0:
                                     account_balance_history[selected_trade_symbol].\
                                         append(account.balance)
+                                if latest_trade_for_symbols[default_trade_symbol] == \
+                                'ema_breakout_setup':
+                                    breakout_pre_trade_balance[selected_trade_symbol] = \
+                                        account.balance
                                 trade_position_open[selected_trade_symbol] = True
 
                         with open('entry_signals.txt', mode='a', newline='') as f:
