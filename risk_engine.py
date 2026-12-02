@@ -50,22 +50,23 @@ enable_auto_trade_place_trades = True
 # including heuristics to flip strategy
 # when there are consecutive trade losses
 # defined by heuristics lookback number
-# this is for the ema_rejection_setup()
+# these are for the ema_rejection_setup()
 auto_trade_heuristics_switch = True
 auto_trade_heuristics_lookback = 1
-# snooze on consecutive threshold losses
-# because market is just taking money away
-# from the trade strategies at the moment
-auto_trade_snooze_enabled = True
-auto_trade_snooze_threshold = 3
-auto_trade_snooze_seed_delay = 1800 
 
 # flag to track if reverse trade signal
 # default True as market is mostly ranging
 auto_trade_reverse_signals = True
 
+# snooze on consecutive threshold losses
+# because market is just taking money away
+# from the trade strategies at the moment
+auto_trade_snooze_enabled = True
+auto_trade_snooze_threshold = 3
+auto_trade_snooze_seed_delay = 1800
+
 # aggressive mode for ema_breakout_setup()
-# by ignoring the impact of larger 77ema
+# by ignoring the impact of larger 78ema
 # this catches sharp reversals below it
 # where it's not aligned to other emas
 aggressive_expanding_universe = True
@@ -88,6 +89,7 @@ account_autotrade_minimum_balance = 5
 if enable_auto_trade_place_trades:
     enable_auto_trade_entry_testing = True
     distributed_daily_risk = True
+
 # parameter to check at each timeframe
 # eg 1-min, not at every sub-second loop
 last_entry_checked_bucket = -1
@@ -198,8 +200,8 @@ trade_position_open = [False] * len(watchlist_symbols)
 account_balance_history = [[]] * len(watchlist_symbols)
 symbol_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_snooze_time = [0] * len(watchlist_symbols)
-have_breakout_loss_recently = [False] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
+have_breakout_loss_recently = [False] * len(watchlist_symbols)
 
 # load selected trade symbol parameters
 default_trade_symbol = watchlist_symbols[selected_trade_symbol][0]
@@ -291,6 +293,8 @@ if swing_trading_mode:
     auto_trade_heuristics_switch = False
     auto_trade_snooze_enabled = False
     auto_trade_reverse_signals = False
+    aggressive_expanding_universe = False
+    breakout_loss_cooldown_enabled = False
 
 # how often to check account status
 polling_period_in_sec = 0.125
@@ -1013,7 +1017,7 @@ try:
                             # heuristics logic to decide whether to flip trading strategy
                             consecutive_losses = 0
                             for n in range(auto_trade_heuristics_lookback):
-                                if len(account_balance_history[selected_trade_symbol]) > (n + 1):
+                                if len(account_balance_history[selected_trade_symbol]) > (n+1):
                                     if (account_balance_history[selected_trade_symbol][-1-n] - \
                                     account_balance_history[selected_trade_symbol][-2-n]) < 0:
                                         consecutive_losses += 1
