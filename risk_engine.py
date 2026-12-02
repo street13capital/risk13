@@ -499,7 +499,6 @@ def ema_breakout_setup(symbol):
     # - stars are lined up
 
     global have_breakout_loss_recently
-    current_trend_bias = get_current_trend(symbol)
     emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
@@ -507,6 +506,9 @@ def ema_breakout_setup(symbol):
     if latest_candles is not None and len(latest_candles) == 3:
         if latest_candles[0][0] > latest_candles[-1][0]:
             latest_candles = latest_candles[::-1]
+
+    close_above_78ema = (latest_candles[1].close > ema_data['ema78'])
+    close_below_78ema = (latest_candles[1].close < ema_data['ema78'])
 
     if aggressive_expanding_universe:
         established_uptrend = ema_data['ema3'] > ema_data['ema13'] > ema_data['ema44']
@@ -521,14 +523,14 @@ def ema_breakout_setup(symbol):
     # the ema rejection setup will be checked in the main loop
     # even if the trade signal is ignored at ema breakout setup
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
-    and established_uptrend and emas_are_diverging and (current_trend_bias == 'BULLISH'):
+    and established_uptrend and emas_are_diverging and close_above_78ema:
         if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
         else:
             return 'BUY'
     elif price_zone_change(symbol, 'ema3', 'BELOW', latest_candles) \
-    and established_downtrend and emas_are_diverging and (current_trend_bias == 'BEARISH'):
+    and established_downtrend and emas_are_diverging and close_below_78ema:
         if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
