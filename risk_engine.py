@@ -831,7 +831,7 @@ try:
                     previous_emas_for_symbols[default_trade_symbol] = ema_data
                 last_emas_checked_bucket = current_emas_bucket
             else:
-                ema_data = ema_engine.fast_live_only()
+                ema_data = ema_engine.fast_live_only(tick.bid)
 
             if display_trend_bias:
                 current_trend_bias = get_current_trend(default_trade_symbol)
