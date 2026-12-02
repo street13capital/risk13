@@ -74,7 +74,6 @@ aggressive_expanding_universe = True
 # if breakout loss, skip next breakout
 # chance of failure higher than baseline
 breakout_loss_cooldown_enabled = True
-have_breakout_loss_recently = False
 
 # threshold to trigger momentum signal
 momentum_setup_candles_threshold = 10
@@ -195,10 +194,11 @@ trade_peak_profit = [0] * len(watchlist_symbols)
 
 # define lists to track trades P&L for symbols
 # for heuristics purpose of automated entries
-account_balance_history = [[]] * len(watchlist_symbols)
 trade_position_open = [False] * len(watchlist_symbols)
-symbol_snooze_time = [0] * len(watchlist_symbols)
+account_balance_history = [[]] * len(watchlist_symbols)
 symbol_consecutive_losses = [0] * len(watchlist_symbols)
+symbol_snooze_time = [0] * len(watchlist_symbols)
+have_breakout_loss_recently = [False] * len(watchlist_symbols)
 
 # load selected trade symbol parameters
 default_trade_symbol = watchlist_symbols[selected_trade_symbol][0]
@@ -520,15 +520,15 @@ def ema_breakout_setup(symbol):
     # even if the trade signal is ignored at ema breakout setup
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
     and established_uptrend and emas_are_diverging:
-        if breakout_loss_cooldown_enabled and have_breakout_loss_recently:
-            have_breakout_loss_recently = False
+        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
+            have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
         else:
             return 'BUY'
     elif price_zone_change(symbol, 'ema3', 'BELOW', latest_candles) \
     and established_downtrend and emas_are_diverging:
-        if breakout_loss_cooldown_enabled and have_breakout_loss_recently:
-            have_breakout_loss_recently = False
+        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
+            have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
         else:
             return 'SELL'
@@ -844,16 +844,23 @@ try:
                     snooze_minutes_left = max(0, \
                         round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
                     trend_bias_text += '\n[' + \
-                    latest_trade_for_symbols[default_trade_symbol] + ']\n' + \
-                    'Momentum candles: ' + str(total_continuous_candles[default_trade_symbol]) + \
-                    '\n' + 'Breakout loss: ' + str(have_breakout_loss_recently) + '\n' + \
-                    'Reverse signal: ' + str(auto_trade_reverse_signals) + '\n' + \
+                    latest_trade_for_symbols[default_trade_symbol].upper(). \
+                        replace('_', ' ').replace(' SETUP', '') + ']\n' + \
+                    'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
+                    '\n' + 'Breakout loss:   ' + \
+                    str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
+                    'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes: ' + str(snooze_minutes_left) + '\n' + \
-                    '3EMA: '  + f'{ema_data['ema3']:.2f}' + '\n' + \
+                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
+                    '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
                     '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
                     '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
-                    '78EMA: ' + f'{ema_data['ema78']:.2f}' + '\n'
+                    '78EMA: ' + f'{ema_data['ema78']:.2f}' + '\n' + \
+                    f'{previous_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
+                    f'{previous_emas_for_symbols[default_trade_symbol]['ema13']:.2f}' + '\n' + \
+                    f'{previous_emas_for_symbols[default_trade_symbol]['ema44']:.2f}' + '\n' + \
+                    f'{previous_emas_for_symbols[default_trade_symbol]['ema78']:.2f}' + '\n'
+
             else:
                 trend_bias_text = '\n'
             if display_max_balance:
@@ -995,7 +1002,7 @@ try:
                             if latest_trade_for_symbols[default_trade_symbol] == \
                             'ema_breakout_setup':
                                 if breakout_loss_cooldown_enabled and (closed_trade_pnl < 0):
-                                    have_breakout_loss_recently = True
+                                    have_breakout_loss_recently[selected_trade_symbol] = True
 
                         # below block is for ema_rejection_setup to reverse signals accordingly
                         # heuristics-based switching by checking if algo mismatches market state
