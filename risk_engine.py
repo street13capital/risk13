@@ -737,7 +737,23 @@ try:
         # get latest account figures at every cycle
         account = mt5.account_info()
 
-        # 4) only print periodically to reduce cpu usage
+        # 4) calculate EMAs for use in trend classification
+        # this has to be done outside of 30-second loop
+        # in order to calculate the values right after
+        # timeframe candle closure for auto trade entry
+        tick = mt5.symbol_info_tick(default_trade_symbol)
+        current_emas_bucket = int(tick.time) // \
+            trend_bias_timeframes[selected_trade_timeframe][2]
+        if current_emas_bucket != last_emas_checked_bucket:
+            if default_trade_symbol in previous_emas_for_symbols:
+                previous_emas_for_symbols[default_trade_symbol] = ema_data
+                ema_data = ema_engine.update()
+            else:
+                ema_data = ema_engine.update()
+                previous_emas_for_symbols[default_trade_symbol] = ema_data
+            last_emas_checked_bucket = current_emas_bucket
+
+        # 5) only print periodically to reduce cpu usage
         # if enabled, log intraday equity periodically
         current_time = time.monotonic()
         if ((current_time - last_printout_time) >= 30) or force_subloop_refresh:
@@ -748,7 +764,7 @@ try:
             # print risk notice once per print cycle
             risk_exceeded_printed = False
 
-            # 5) update daily peak balance and store it
+            # 6) update daily peak balance and store it
             # then calculate daily and weekly risk floors
             # do this within 30-sec loop to save CPU and I/O
             if (account.balance + capital_park_in_bank) > daily_peak_balance:
@@ -829,22 +845,6 @@ try:
                                    - total_stop_losses - weekly_risk_floor
                 trade_size_text = '\nBudget:  ' + f'{risk_budget_left:.2f}'
 
-            # 6) calculate EMAs for use in trend classification
-            tick = mt5.symbol_info_tick(default_trade_symbol)
-            current_emas_bucket = int(tick.time) // \
-                trend_bias_timeframes[selected_trade_timeframe][2]
-            if current_emas_bucket != last_emas_checked_bucket:
-                # take note that trade setup detection will need
-                # previously closed EMA values not current candle
-                # or it will skew detection thresholds wrongly
-                if default_trade_symbol in previous_emas_for_symbols:
-                    previous_emas_for_symbols[default_trade_symbol] = ema_data
-                    ema_data = ema_engine.update()
-                else:
-                    ema_data = ema_engine.update()
-                    previous_emas_for_symbols[default_trade_symbol] = ema_data
-                last_emas_checked_bucket = current_emas_bucket
-
             if display_trend_bias:
                 current_trend_bias = get_current_trend(default_trade_symbol)
                 trend_bias_text = '\nBias:    ' + current_trend_bias + '\n'
@@ -863,7 +863,7 @@ try:
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
                     'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n'
+                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
                     # '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
@@ -981,10 +981,7 @@ try:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
-            # skip first pass to generate previous period EMA data
-            if last_entry_checked_bucket == -1:
-                last_entry_checked_bucket = current_entry_bucket
-            elif current_entry_bucket != last_entry_checked_bucket:
+            if current_entry_bucket != last_entry_checked_bucket:
                 last_entry_checked_bucket = current_entry_bucket
 
                 # counting for momentum candles before if block because
