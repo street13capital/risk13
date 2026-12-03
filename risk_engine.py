@@ -640,7 +640,7 @@ if resize_terminal_window:
     if display_trend_bias:
         terminal_rows += 1
     if show_auto_trade_debug_info:
-        terminal_rows += 8
+        terminal_rows += 16
     original_term_size = os.get_terminal_size()
     sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
     sys.stdout.flush()
@@ -857,15 +857,15 @@ try:
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
                     'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n'
-                    # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
-                    # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
-                    # '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
-                    # '78EMA: ' + f'{ema_data['ema78']:.2f}' + '\n' + \
-                    # f'{previous_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
-                    # f'{previous_emas_for_symbols[default_trade_symbol]['ema13']:.2f}' + '\n' + \
-                    # f'{previous_emas_for_symbols[default_trade_symbol]['ema44']:.2f}' + '\n' + \
-                    # f'{previous_emas_for_symbols[default_trade_symbol]['ema78']:.2f}' + '\n'
+                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
+                    '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
+                    '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
+                    '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
+                    '78EMA: ' + f'{ema_data['ema78']:.2f}' + '\n' + \
+                    f'{previous_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
+                    f'{previous_emas_for_symbols[default_trade_symbol]['ema13']:.2f}' + '\n' + \
+                    f'{previous_emas_for_symbols[default_trade_symbol]['ema44']:.2f}' + '\n' + \
+                    f'{previous_emas_for_symbols[default_trade_symbol]['ema78']:.2f}' + '\n'
 
             else:
                 trend_bias_text = '\n'
@@ -975,7 +975,10 @@ try:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
-            if current_entry_bucket != last_entry_checked_bucket:
+            # skip first pass to generate previous period EMA data
+            if last_entry_checked_bucket == -1:
+                last_entry_checked_bucket = current_entry_bucket
+            elif current_entry_bucket != last_entry_checked_bucket:
                 last_entry_checked_bucket = current_entry_bucket
 
                 # counting for momentum candles before if block because
