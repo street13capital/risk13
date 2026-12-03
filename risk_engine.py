@@ -421,11 +421,17 @@ def price_zone_change(symbol, boundary, direction, latest_candles):
         if latest_candles[0].close < previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1].close > ema_data[boundary]:
             return True
+        elif latest_candles[1].open < ema_data[boundary] \
+        and latest_candles[1].close > ema_data[boundary]:
+            return True
         else:
             return False
 
     elif direction == 'BELOW':
         if latest_candles[0].close > previous_emas_for_symbols[symbol][boundary] \
+        and latest_candles[1].close < ema_data[boundary]:
+            return True
+        elif latest_candles[1].open > ema_data[boundary] \
         and latest_candles[1].close < ema_data[boundary]:
             return True
         else:
