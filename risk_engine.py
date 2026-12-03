@@ -863,7 +863,7 @@ try:
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
                     'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
+                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n'
                     # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
                     # '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
@@ -981,6 +981,9 @@ try:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
+            # skip first pass to generate previous period EMAs data
+            if last_entry_checked_bucket == -1:
+                last_entry_checked_bucket = current_entry_bucket
             if current_entry_bucket != last_entry_checked_bucket:
                 last_entry_checked_bucket = current_entry_bucket
 
