@@ -133,10 +133,17 @@ if enable_tight_cut_loss:
 else: 
     cut_loss_multiplier = 1.0
 
-# range multiplier configuration
+# range multiplier optional setting
 # for heightened or tightened range
 # in various markets across symbols
-trade_range_multiplier = 2.0
+volatile_markets = True
+very_quiet_markets = False
+if volatile_markets:
+    trade_range_multiplier = 2.0
+elif very_quiet_markets:
+    trade_range_multiplier = 0.5
+else:
+    trade_range_multiplier = 1.0
 
 # risk limits to flatten positions
 trade_risk_percentage = 0.010
