@@ -136,7 +136,7 @@ else:
 # range multiplier configuration
 # for heightened or tightened range
 # in various markets across symbols
-trade_range_multiplier = 1.0
+trade_range_multiplier = 2.0
 
 # risk limits to flatten positions
 trade_risk_percentage = 0.010
@@ -212,7 +212,7 @@ trade_peak_profit = [0] * len(watchlist_symbols)
 # define lists to track trades P&L for symbols
 # for heuristics purpose of automated entries
 trade_position_open = [False] * len(watchlist_symbols)
-account_balance_history = [[]] * len(watchlist_symbols)
+account_balance_history = [[] for _ in range(len(watchlist_symbols))]
 symbol_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
@@ -1059,6 +1059,8 @@ try:
                                 auto_trade_snooze_threshold:
                                     symbol_snooze_time[selected_trade_symbol] = \
                                         time.monotonic() + auto_trade_snooze_seed_delay
+                                    # double snooze time on each new set of 3 straight losses
+                                    # this is fluid and could be adjusted to some other factor
                                     auto_trade_snooze_seed_delay *= 2 # apply to all symbols
                                     symbol_consecutive_losses[selected_trade_symbol] = 0
 
