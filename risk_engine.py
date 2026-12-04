@@ -76,6 +76,12 @@ aggressive_expanding_universe = True
 # chance of failure higher than baseline
 breakout_loss_cooldown_enabled = True
 
+# setting to allow open and close of the
+# same candle as a change in price zone
+# instead of just previous candle close
+# and current candle close as signal
+flexible_price_zone_change = True
+
 # threshold to trigger momentum signal
 momentum_setup_candles_threshold = 10
 
@@ -126,6 +132,11 @@ if enable_tight_cut_loss:
     cut_loss_multiplier = 0.382
 else: 
     cut_loss_multiplier = 1.0
+
+# range multiplier configuration
+# for heightened or tightened range
+# in various markets across symbols
+trade_range_multiplier = 1.0
 
 # risk limits to flatten positions
 trade_risk_percentage = 0.010
@@ -182,10 +193,14 @@ trade_risk_percentage *= timeframe_multiplier
 # - points are adjusted for timeframe
 # - for eg below is 45, 250, 125 points
 # - pip for forex pairs, points for others
-watchlist_symbols = [('EURUSD', 0.000222, 4.5 * timeframe_multiplier),
-                     ('BTCUSD', 0.000040, 250 * timeframe_multiplier),
-                     ('USTEC',  0.000080, 125 * timeframe_multiplier),
-                     ('XAUUSD', 0.0000125, 8.0 * timeframe_multiplier)]
+watchlist_symbols = [('EURUSD', 0.000222 / trade_range_multiplier, 
+                                4.5 * timeframe_multiplier * trade_range_multiplier),
+                     ('BTCUSD', 0.000040 / trade_range_multiplier,
+                                250 * timeframe_multiplier * trade_range_multiplier),
+                     ('USTEC',  0.000080 / trade_range_multiplier,
+                                125 * timeframe_multiplier * trade_range_multiplier),
+                     ('XAUUSD', 0.0000125 / trade_range_multiplier,
+                                8.0 * timeframe_multiplier * trade_range_multiplier)]
 
 # set selected symbol from above watchlist
 # 0 is the first one, 1 is second one etc
@@ -421,7 +436,7 @@ def price_zone_change(symbol, boundary, direction, latest_candles):
         if latest_candles[0].close < previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1].close > ema_data[boundary]:
             return True
-        elif latest_candles[1].open < ema_data[boundary] \
+        elif flexible_price_zone_change and latest_candles[1].open < ema_data[boundary] \
         and latest_candles[1].close > ema_data[boundary]:
             return True
         else:
@@ -431,7 +446,7 @@ def price_zone_change(symbol, boundary, direction, latest_candles):
         if latest_candles[0].close > previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1].close < ema_data[boundary]:
             return True
-        elif latest_candles[1].open > ema_data[boundary] \
+        elif flexible_price_zone_change and latest_candles[1].open > ema_data[boundary] \
         and latest_candles[1].close < ema_data[boundary]:
             return True
         else:
