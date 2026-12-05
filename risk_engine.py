@@ -642,6 +642,28 @@ def momentum_setup(symbol):
     else:
         return 'WAIT'
 
+def reversion_setup(symbol):
+    # gravity snapback setup
+    # exceed universe limits
+
+    # need to add logic for being in a trade and reset
+    # to avoid re-entering an attempted bollinger trade
+
+    latest_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
+    if latest_candles is not None and len(latest_candles) == 3:
+        if latest_candles[0][0] > latest_candles[-1][0]:
+            latest_candles = latest_candles[::-1]
+
+    if latest_candles[0].close < previous_bollinger_for_symbols[symbol]['upper'] and \
+    latest_candles[1].close > current_bollinger_for_symbols[symbol]['upper']:
+        return 'SELL'
+    elif latest_candles[0].close > previous_bollinger_for_symbols[symbol]['lower'] and \
+    latest_candles[1].close < current_bollinger_for_symbols[symbol]['lower']:
+        return 'BUY'
+    else:
+        return 'WAIT'
+
 # 1) connect to local MT5 instance running on macOS.
 # using python keyring to securely store credentials,
 # then continue with other initialisation prepwork.
@@ -749,6 +771,10 @@ previous_emas_for_symbols = {}
 
 # store continous candlesticks count for momentum setup
 total_continuous_candles = {}
+
+# store the previous and current bollinger band values
+current_bollinger_for_symbols = {}
+previous_bollinger_for_symbols = {}
 
 # store the latest auto trade setup for various symbols
 latest_trade_for_symbols = {}
