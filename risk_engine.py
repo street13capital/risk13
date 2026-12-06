@@ -13,6 +13,7 @@ import sys
 import subprocess
 import keyring
 import mt5_mac as mt5
+import numpy as np
 import tty
 import termios
 import select
@@ -627,6 +628,7 @@ def momentum_setup(symbol):
     # give signals on hitting 10 and reset count
     # the > 10 and < -10 is to handle cases where
     # there is already open position at 10th count
+    global total_continuous_candles
     if total_continuous_candles[symbol] == momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
         return 'BUY'
@@ -642,12 +644,36 @@ def momentum_setup(symbol):
     else:
         return 'WAIT'
 
+def update_bollinger_bands(symbol, period):
+    global current_bollinger_for_symbols, previous_bollinger_for_symbols
+    candles_in_scope = mt5.copy_rates_from_pos(symbol, \
+                       trend_bias_timeframes[selected_trade_timeframe][1], 0, period + 1)
+    if candles_in_scope is not None and len(candles_in_scope) == period + 1:
+        if candles_in_scope[0][0] > candles_in_scope[-1][0]:
+            candles_in_scope = candles_in_scope[::-1]
+
+    closed_candles = np.array([c[4] for c in candles_in_scope[:-1]], dtype=np.float64)
+    price_average = closed_candles.mean()
+    price_deviation = 2 * closed_candles.std(ddof=0)
+
+    if symbol in current_bollinger_for_symbols:
+        previous_bollinger_for_symbols[symbol] = current_bollinger_for_symbols[symbol]
+        current_bollinger_for_symbols[symbol] = {'lower': price_average - price_deviation, \
+                                                 'average': price_average, \
+                                                 'upper': price_average + price_deviation}
+    else:
+        current_bollinger_for_symbols[symbol] = {'lower': price_average - price_deviation, \
+                                                 'average': price_average, \
+                                                 'upper': price_average + price_deviation}
+        previous_bollinger_for_symbols[symbol] = current_bollinger_for_symbols[symbol]
+
 def reversion_setup(symbol):
     # gravity snapback setup
     # exceed universe limits
 
-    # need to add logic for being in a trade and reset
-    # to avoid re-entering an attempted bollinger trade
+    # might not need heuristics logic to avoid re-entry
+    # because exceeding range is typically uncommon
+    # and self-correcting in nature if it happens
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
@@ -800,6 +826,9 @@ try:
                 ema_data = ema_engine.update()
                 previous_emas_for_symbols[default_trade_symbol] = ema_data
             last_emas_checked_bucket = current_emas_bucket
+            # update bollinger bands at the same time here
+            # which would be a close of timeframe candle
+            update_bollinger_bands(default_trade_symbol, 13)
 
         # 5) only print periodically to reduce cpu usage
         # if enabled, log intraday equity periodically
@@ -1114,39 +1143,47 @@ try:
                                             temp_balance_list.pop())
 
                     # now do trade signal checks, sanity checks, execution and logging
-                    # firstly check for momentum using momentum_setup() for signal
-                    # that setup detects a strong directional trend to enter it
+                    # first, check for reversion setup to avoid entering extremes
                     # define signal_to_execute and entry_cut_loss_multiplier
                     # independently for granular control of different setups
-                    trade_entry_signal = momentum_setup(default_trade_symbol)
+                    trade_entry_signal = reversion_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
-                        latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
+                        latest_trade_for_symbols[default_trade_symbol] = 'reversion_setup'
                         signal_to_execute = trade_entry_signal
                         entry_cut_loss_multiplier = 1.0
                     else:
-                        # secondly check the smaller trend ema_breakout_setup() for signal
-                        # that setup detects mid trend continuation post ema_rejection_setup()
-                        trade_entry_signal = ema_breakout_setup(default_trade_symbol)
+                        # second, check for momentum using momentum_setup() for signal
+                        # that setup detects a strong directional trend to enter it
+                        trade_entry_signal = momentum_setup(default_trade_symbol)
                         if trade_entry_signal != 'WAIT':
-                            latest_trade_for_symbols[default_trade_symbol] = 'ema_breakout_setup'
+                            latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
                             signal_to_execute = trade_entry_signal
                             entry_cut_loss_multiplier = 1.0
                         else:
-                            # thirdly check the bigger trend ema_rejection_setup() for signal
-                            # that setup detects the start of a new trend or continuation
-                            trade_entry_signal = ema_rejection_setup(default_trade_symbol)
+                            # third, check the smaller trend ema_breakout_setup() for signal
+                            # that setup detects mid trend continuation post ema_rejection_setup()
+                            trade_entry_signal = ema_breakout_setup(default_trade_symbol)
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
-                                    'ema_rejection_setup'
-                                # handle trading reverse of signal when algo mismatches market
-                                if auto_trade_reverse_signals:
-                                    if trade_entry_signal == 'BUY':
-                                        signal_to_execute = 'SELL'
-                                    elif trade_entry_signal == 'SELL':
-                                        signal_to_execute = 'BUY'
-                                else:
-                                    signal_to_execute = trade_entry_signal
+                                    'ema_breakout_setup'
+                                signal_to_execute = trade_entry_signal
                                 entry_cut_loss_multiplier = 1.0
+                            else:
+                                # fourth, check the bigger trend ema_rejection_setup() for signal
+                                # that setup detects the start of a new trend or continuation
+                                trade_entry_signal = ema_rejection_setup(default_trade_symbol)
+                                if trade_entry_signal != 'WAIT':
+                                    latest_trade_for_symbols[default_trade_symbol] = \
+                                        'ema_rejection_setup'
+                                    # handle trading reverse of signal when algo mismatches market
+                                    if auto_trade_reverse_signals:
+                                        if trade_entry_signal == 'BUY':
+                                            signal_to_execute = 'SELL'
+                                        elif trade_entry_signal == 'SELL':
+                                            signal_to_execute = 'BUY'
+                                    else:
+                                        signal_to_execute = trade_entry_signal
+                                    entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
                         # avoid placing trades where exchanges and symbols are closed
