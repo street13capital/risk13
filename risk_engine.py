@@ -89,7 +89,7 @@ momentum_setup_candles_threshold = 10
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
 # when sending failed orders repeatedly
-account_autotrade_minimum_balance = 5
+account_autotrade_minimum_balance = 4
 
 # obviously need below override to run code block
 # and distributed daily risk to avoid deep drawdown
