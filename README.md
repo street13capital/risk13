@@ -2,7 +2,7 @@
 
 This repo is an intraday risk engine to assist with risk management for my discretionary manual trading. The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to communicate with MetaTrader 5 running on my MacBook through Wine wrapper. You can see source code for the risk engine at [risk_engine.py](https://github.com/street13capital/mt5_mac/blob/main/risk_engine.py) and its various parameters.
 
-**IMPORTANT** - experimental auto trading is enabled and under testing. Set enable_auto_trade_entry_testing and enable_auto_trade_place_trades to False before trying the risk engine or it will place trades.
+**IMPORTANT** - experimental auto trading is enabled and under testing. Set enable_auto_trade_entry_testing and enable_auto_trade_place_trades to False before trying the risk engine or it will place real trades.
 
 ### Features of the risk engine
 
@@ -26,7 +26,7 @@ This repo is an intraday risk engine to assist with risk management for my discr
 |profit target stops|lock profits if reverse below +0.618R, +0.786R, +1.0R, +1.25R|
 |protective stops|tighten stop at +1.5R, tighten even more at +4.0R and +6.5R|
 |multiple positions|stops and risk limits work for multiple concurrent symbols|
-|experimental entry|ENABLED auto trade entry under testing & development|
+|experimental entry|enabled auto trade entry under testing & development|
 
 |Order Management|Description|
 |:---------------|:----------|
