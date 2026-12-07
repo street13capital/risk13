@@ -255,7 +255,7 @@ breakeven_setting = 0.382
 # the percentage is at how much of target
 # after hitting before locking in profits.
 # if 1.0 too easily triggered with 1 tick.
-profit_stop = False
+profit_stop = True
 profit_stop_percentage = 0.618
 profit_setting = [0.618, 0.786, 1.0, 1.25]
 
@@ -263,7 +263,7 @@ profit_setting = [0.618, 0.786, 1.0, 1.25]
 # price retraces 0.5R from the peak profit.
 # similarly for +4.0R, +6.5R to lock profits,
 # trailing even tighter with 0.25R and 0.13R.
-protective_stop = True
+protective_stop = False
 protective_setting = [(1.5, 0.5),
                       (4.0, 0.25),
                       (6.5, 0.13)]
