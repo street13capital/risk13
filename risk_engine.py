@@ -1192,7 +1192,7 @@ try:
                         # it applies even if accounting for daylight savings changes
                         # also, avoid placing trades during symbol snooze period
                         if enable_auto_trade_place_trades and \
-                        (datetime.now(timezone.utc).hour >= 0):
+                        (datetime.now(timezone.utc).hour < 20):
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:
