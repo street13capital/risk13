@@ -1188,11 +1188,10 @@ try:
 
                     if trade_entry_signal != 'WAIT':
                         # avoid placing trades where exchanges and symbols are closed
-                        # in this case, avoid the 2000 to 0000 UTC reasonable window
-                        # it applies even if accounting for daylight savings changes
-                        # also, avoid placing trades during symbol snooze period
+                        # in this case, avoid the 2100 to 2300 UTC reasonable window
+                        # check if this works for what is traded and daylight savings
                         if enable_auto_trade_place_trades and \
-                        (datetime.now(timezone.utc).hour < 20):
+                        (datetime.now(timezone.utc).hour not in [21, 22]):
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:
