@@ -6,7 +6,7 @@ import os
 import csv
 import math
 from datetime import datetime, timezone, timedelta
-from decimal import Decimal, ROUND_DOWN
+from decimal import Decimal
 from indicators import FastEMAEngine
 import time
 import sys
@@ -184,7 +184,7 @@ trend_bias_timeframes = [('1-min', mt5.TIMEFRAME_M1, 60),
 # at the moment not providing option to
 # switch timeframe while running to avoid
 # changing trading plan because of market.
-selected_trade_timeframe = 0
+selected_trade_timeframe = 1
 
 # multiplier to adjust stops and trade risk
 if selected_trade_timeframe == 0:
@@ -667,7 +667,7 @@ def update_bollinger_bands(symbol, period):
                                                  'upper': price_average + price_deviation}
         previous_bollinger_for_symbols[symbol] = current_bollinger_for_symbols[symbol]
 
-def reversion_setup(symbol):
+def sma_reversion_setup(symbol):
     # gravity snapback setup
     # exceed universe limits
 
@@ -934,7 +934,8 @@ try:
                         round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
                     trend_bias_text += '\n[' + \
                     latest_trade_for_symbols[default_trade_symbol].upper(). \
-                        replace('_', ' ').replace(' SETUP', '') + ']\n' + \
+                        replace('_', ' ').replace(' SETUP', ''). \
+                        replace('EMA ', '').replace('SMA ', '') + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
                     '\n' + 'Breakout loss:   ' + \
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
@@ -1146,9 +1147,9 @@ try:
                     # first, check for reversion setup to avoid entering extremes
                     # define signal_to_execute and entry_cut_loss_multiplier
                     # independently for granular control of different setups
-                    trade_entry_signal = reversion_setup(default_trade_symbol)
+                    trade_entry_signal = sma_reversion_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
-                        latest_trade_for_symbols[default_trade_symbol] = 'reversion_setup'
+                        latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
                         signal_to_execute = trade_entry_signal
                         entry_cut_loss_multiplier = 1.0
                     else:
@@ -1191,7 +1192,7 @@ try:
                         # it applies even if accounting for daylight savings changes
                         # also, avoid placing trades during symbol snooze period
                         if enable_auto_trade_place_trades and \
-                        (datetime.now(timezone.utc).hour < 20):
+                        (datetime.now(timezone.utc).hour >= 0):
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:
