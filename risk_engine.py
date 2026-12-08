@@ -13,6 +13,7 @@ import sys
 import subprocess
 import keyring
 import mt5_mac as mt5
+import pandas as pd
 import numpy as np
 import tty
 import termios
@@ -689,6 +690,185 @@ def sma_reversion_setup(symbol):
         return 'BUY'
     else:
         return 'WAIT'
+
+def get_key_levels(df_clean):
+    # MIT License, Copyright 2026 苏昭鸣
+    # https://github.com/street13capital/st13/blob/main/LICENSE
+    # modified Python st13 package v0.9.6 for Risk 13 calculation
+    df_clean['Close'] = pd.to_numeric(df_clean['Close'], errors='coerce')
+    df_clean = df_clean.dropna(subset=['Close'])
+
+    # get standard deviation for the price movement
+    asset_average_return = 0
+    previous_period_value = None
+    for index, row in df_clean.iterrows():
+        if previous_period_value:
+            asset_average_return += (row['Close'] - previous_period_value) / previous_period_value
+        previous_period_value = row['Close']
+    asset_average_return = asset_average_return / (len(df_clean) - 1)
+
+    squared_return_variance = 0
+    previous_period_value = None
+    for index, row in df_clean.iterrows():
+        if previous_period_value:
+            squared_return_variance += (asset_average_return - ((row['Close'] - \
+                previous_period_value) / previous_period_value)) ** 2
+        previous_period_value = row['Close']
+    asset_standard_deviation = (squared_return_variance / (len(df_clean) - 1)) ** 0.5
+
+    # maximum number of trendlines to prioritise not cluttering chart
+    lines_to_draw = 10
+        
+    # window to check for local minima and maxima, must be odd number
+    reversal_window = 3
+
+    # constant to multiply noise_threshold for grouping of lines
+    lines_grouping_multiplier = 2.5
+
+    # threshold to consider reversal point as part of the same line
+    noise_threshold = asset_standard_deviation
+
+    # lists to store the reversal points
+    bottoming_points = []
+    topping_points = []
+    
+    # list of predefined window size
+    previous_points = []
+    
+    for index, row in df_clean.iterrows():
+        # append new point to the consideration window
+        previous_points.append([index, row['Close']])
+    
+        # maintain window size by removing oldest point
+        if len(previous_points) > reversal_window:
+            previous_points.pop(0)
+
+        # only start checking when window is populated
+        if len(previous_points) >= reversal_window:
+            topping_point = True
+            bottoming_point = True
+            starting_position = ((reversal_window - 1) // 2)
+            for n in range(reversal_window):
+                if previous_points[n][1] > previous_points[starting_position][1]:
+                    topping_point = False
+                if previous_points[n][1] < previous_points[starting_position][1]:
+                    bottoming_point = False
+            if topping_point:
+                topping_points.append([previous_points[starting_position][0], \
+                    previous_points[starting_position][1]])
+            if bottoming_point:
+                bottoming_points.append([previous_points[starting_position][0], \
+                    previous_points[starting_position][1]])
+
+    reversal_points = topping_points + bottoming_points
+    weighted_reversal_points = []
+    
+    for n in range(len(reversal_points)):
+        reference_weight = 0
+        reference_value = reversal_points[n][1]
+        for m in range(len(reversal_points)):
+            if (abs(reference_value - reversal_points[m][1])/reference_value) <= noise_threshold:
+                reference_weight += 1
+        weighted_reversal_points.append([reference_value, reference_weight])
+
+    weighted_reversal_points.sort(key=lambda x: x[1], reverse=True)
+    
+    lines_already_drawn = 0
+    lines_coefficients = []
+    
+    for n in range(len(weighted_reversal_points)):
+        reversal_clusters = []
+
+        reference_value = weighted_reversal_points[n][0]
+        for m in range(len(weighted_reversal_points)):
+            if (abs(reference_value - weighted_reversal_points[m][0])/reference_value) \
+            <= lines_grouping_multiplier * noise_threshold:
+                reversal_clusters.append(weighted_reversal_points[m][0])
+        cluster_best_value = linear_regression_line(reversal_clusters)
+        if len(lines_coefficients) == 0:
+            lines_coefficients.append(cluster_best_value)
+            lines_already_drawn += 1
+        else:
+            line_already_exists = False
+            for o in range(len(lines_coefficients)):
+                if (abs(cluster_best_value - lines_coefficients[o])/cluster_best_value) \
+                <= lines_grouping_multiplier * noise_threshold:
+                    line_already_exists = True
+            if not line_already_exists:
+                lines_coefficients.append(cluster_best_value)    
+                lines_already_drawn += 1
+
+        if lines_already_drawn == lines_to_draw:
+            break
+
+    latest_period_price = df_clean.iloc[-1]['Close']
+    combined_coefficients = []
+    n = 0
+    for c in lines_coefficients:
+        combined_coefficients.append([abs(latest_period_price - c), 'horizontal', n])
+        n += 1
+    n = 0    
+    combined_coefficients.sort(key=lambda x: x[0], reverse=False)
+    
+    shortlisted_lines_coefficients = []
+    for n in range(lines_to_draw):
+        if (n + 1) > len(combined_coefficients):
+            break
+        if combined_coefficients[n][1] == 'horizontal':
+            shortlisted_lines_coefficients.append(lines_coefficients[combined_coefficients[n][2]])
+
+    # check if latest price is a break below or above key line
+    lower_line = 0
+    upper_line = 0
+    trend_bias = ''
+    key_line = 0
+
+    # sort for below to work for both up/downtrend assets
+    shortlisted_lines_coefficients.sort(reverse=True)
+
+    latest_price = df_clean.iloc[-1]['Close']
+    for line in shortlisted_lines_coefficients:
+        if latest_price < line:
+            upper_line = line
+        else:
+            break
+    for line in reversed(shortlisted_lines_coefficients):
+        if latest_price > line:
+            lower_line = line
+        else:
+            break
+    if upper_line == 0:
+        trend_bias = 'BULLISH'
+        key_line = lower_line
+    elif lower_line == 0:
+        trend_bias = 'BEARISH'
+        key_line = upper_line
+    else:
+        for index, row in df_clean[::-1].iterrows():
+            if row['Close'] > upper_line:
+                trend_bias = 'BEARISH'
+                key_line = upper_line
+                break
+            elif row['Close'] < lower_line:
+                trend_bias = 'BULLISH'
+                key_line = lower_line
+                break
+
+    return trend_bias, latest_price, key_line, shortlisted_lines_coefficients
+
+def linear_regression_line(clusters):
+    # return best fit of a list of points
+    best_value = 0
+    lowest_error = float('inf')
+    for n in range(len(clusters)):
+        error_value = 0
+        reference_value = clusters[n]
+        for m in range(len(clusters)):
+            error_value += (reference_value - clusters[m]) ** 2
+        if error_value < lowest_error:
+            lowest_error = error_value
+            best_value = reference_value
+    return best_value
 
 def refresh_daily_peak_balance():
     global current_date, account, daily_peak_balance, weekly_peak_balance, capital_park_in_bank
