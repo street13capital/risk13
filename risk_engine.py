@@ -48,7 +48,10 @@ total_trading_sessions = 5
 # set this flag to enable or disable remote control
 enable_remote_instruction = True
 # set this URL to a webpage you control and can edit
-remote_instruction_url = 'https://gist.githubusercontent.com/kensoh/efe3bbebdc16b2488d2d33de352426a9/raw/ede4c8c9f0e07052fe2dc9334e04748a1e50ef08/risk13_instruction'
+# for example a GitHub gist using this URL format
+remote_instruction_url = \
+'https://gist.githubusercontent.com/kensoh/efe3bbebdc16b2488d2d33de352426a9/raw'
+
 # below for engine to use, don't touch
 remote_enable_auto_trading = True
 
@@ -937,13 +940,9 @@ def read_remote_instruction(remote_url):
         # assume Python3 is being used because Python 2 is so obsolete
         remote_instruction = urllib.request.urlopen(remote_url).read().decode()
         if 'RUN' in remote_instruction.upper():
-            if not remote_enable_auto_trading:
-                remote_enable_auto_trading = True
-                print('[AUTO-TRADING ENABLED]')
+            remote_enable_auto_trading = True
         elif 'PAUSE' in remote_instruction.upper():
-            if remote_enable_auto_trading:
-                remote_enable_auto_trading = False
-                print('[AUTO-TRADING DISABLED]')
+            remote_enable_auto_trading = False
 
     except:
         # don't block main process on any error
@@ -1196,6 +1195,10 @@ try:
                         signal_to_execute_text = ' ' + signal_to_execute
                     else:
                         signal_to_execute_text = ''
+                    if remote_enable_auto_trading:
+                        engine_remotely_disabled_text = ''
+                    else:
+                        engine_remotely_disabled_text = '\n[AUTO-TRADING DISABLED]\n'
                     snooze_minutes_left = max(0, \
                         round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
                     trend_bias_text += '\n[' + \
@@ -1208,7 +1211,8 @@ try:
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
                     'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n'
+                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
+                    engine_remotely_disabled_text
                     # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
                     # '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
@@ -1322,7 +1326,7 @@ try:
                             break
 
         # 10) handle trade entry detection and followup actions
-        if enable_auto_trade_entry_testing and remote_enable_auto_trading:
+        if enable_auto_trade_entry_testing:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
@@ -1336,7 +1340,7 @@ try:
                 # the counting should continue even with open position
                 momentum_count(default_trade_symbol)
                 positions = mt5.positions_get(default_trade_symbol)
-                if positions is None or len(positions) == 0:
+                if (positions is None or len(positions) == 0) and remote_enable_auto_trading:
 
                     # if no position when state has position means position closed
                     # thus collect P&L data for auto-trading heuristics input
