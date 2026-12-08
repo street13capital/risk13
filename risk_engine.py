@@ -691,6 +691,7 @@ def sma_reversion_setup(symbol):
         return 'WAIT'
 
 def refresh_daily_peak_balance():
+    global current_date, account, daily_peak_balance, weekly_peak_balance, capital_park_in_bank
     account = mt5.account_info()
     daily_peak_balance = account.balance + capital_park_in_bank
     # refresh weekly peak balance on new week
