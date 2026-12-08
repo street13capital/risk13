@@ -41,11 +41,13 @@ trading_start_utc_time = '0000'
 trading_end_utc_time = '2000'
 total_trading_sessions = 5
 
-# URL to read remote instructions and
-# control auto-trading process remotely
-# RUN = run, PAUSE = pause (no STOP)
-# set this flag to enable or disable
+# URL to read instruction and control auto-trading remotely
+# can be any public website URL, in this case use GitHub gist
+# this allows risk engine to be run and controlled remotely
+# provide instruction RUN = run, PAUSE = pause (no STOP)
+# set this flag to enable or disable remote control
 enable_remote_instruction = True
+# set this URL to a webpage you control and can edit
 remote_instruction_url = 'https://gist.githubusercontent.com/kensoh/efe3bbebdc16b2488d2d33de352426a9/raw/ede4c8c9f0e07052fe2dc9334e04748a1e50ef08/risk13_instruction'
 # below for engine to use, don't touch
 remote_enable_auto_trading = True
