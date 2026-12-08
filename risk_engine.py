@@ -944,12 +944,14 @@ try:
                         total_continuous_candles[default_trade_symbol] = 0
                     if default_trade_symbol not in latest_trade_for_symbols:
                         latest_trade_for_symbols[default_trade_symbol] = 'Automated Trading'
+                        signal_to_execute = ''
                     snooze_minutes_left = max(0, \
                         round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
                     trend_bias_text += '\n[' + \
                     latest_trade_for_symbols[default_trade_symbol].upper(). \
                         replace('_', ' ').replace(' SETUP', ''). \
-                        replace('EMA ', '').replace('SMA ', '') + ']\n' + \
+                        replace('EMA ', '').replace('SMA ', '') + \
+                        ' ' + signal_to_execute + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
                     '\n' + 'Breakout loss:   ' + \
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
