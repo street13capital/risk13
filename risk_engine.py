@@ -257,7 +257,7 @@ breakeven_setting = 0.382
 # if 1.0 too easily triggered with 1 tick.
 profit_stop = False
 profit_stop_percentage = 0.618
-profit_setting = [0.618, 0.786, 1.0, 1.25]
+profit_setting = [0.618, 0.786]
 
 # if price moved +1.0R, exit positions when
 # price retraces 0.5R from the peak profit.
