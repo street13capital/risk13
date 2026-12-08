@@ -15,6 +15,8 @@ import keyring
 import mt5_mac as mt5
 import pandas as pd
 import numpy as np
+import urllib.request
+from threading import Thread
 import tty
 import termios
 import select
@@ -38,6 +40,15 @@ distributed_daily_risk = True
 trading_start_utc_time = '0000'
 trading_end_utc_time = '2000'
 total_trading_sessions = 5
+
+# URL to read remote instructions and
+# control auto-trading process remotely
+# RUN = run, PAUSE = pause (no STOP)
+# set this flag to enable or disable
+enable_remote_instruction = True
+remote_instruction_url = 'https://gist.githubusercontent.com/kensoh/efe3bbebdc16b2488d2d33de352426a9/raw/ede4c8c9f0e07052fe2dc9334e04748a1e50ef08/risk13_instruction'
+# below for engine to use, don't touch
+remote_enable_auto_trading = True
 
 # reduce terminal size to fit output
 resize_terminal_window = True
@@ -226,6 +237,7 @@ symbol_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
 have_breakout_loss_recently = [False] * len(watchlist_symbols)
+signal_to_execute = '' # to avoid error on showing debug info
 
 # load selected trade symbol parameters
 default_trade_symbol = watchlist_symbols[selected_trade_symbol][0]
@@ -913,6 +925,25 @@ def refresh_daily_peak_balance():
         f.write(f'{current_date},{daily_peak_balance:.2f},'
             f'{weekly_peak_balance:.2f},{capital_park_in_bank:.2f}')
 
+def read_remote_instruction(remote_url):
+    global remote_enable_auto_trading
+    try:
+        remote_instruction = ''
+        # assume Python3 is being used because Python 2 is so obsolete
+        remote_instruction = urllib.request.urlopen(remote_url).read().decode()
+        if 'RUN' in remote_instruction.upper():
+            if not remote_enable_auto_trading:
+                remote_enable_auto_trading = True
+                print('[AUTO-TRADING ENABLED]')
+        elif 'PAUSE' in remote_instruction.upper():
+            if remote_enable_auto_trading:
+                remote_enable_auto_trading = False
+                print('[AUTO-TRADING DISABLED]')
+
+    except:
+        # don't block main process on any error
+        pass
+
 # 1) connect to local MT5 instance running on macOS.
 # using python keyring to securely store credentials,
 # then continue with other initialisation prepwork.
@@ -1156,16 +1187,17 @@ try:
                         total_continuous_candles[default_trade_symbol] = 0
                     if default_trade_symbol not in latest_trade_for_symbols:
                         latest_trade_for_symbols[default_trade_symbol] = 'Automated Trading'
-                        signal_to_execute_text = ''
-                    else:
+                    if signal_to_execute:
                         signal_to_execute_text = ' ' + signal_to_execute
+                    else:
+                        signal_to_execute_text = ''
                     snooze_minutes_left = max(0, \
                         round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
                     trend_bias_text += '\n[' + \
                     latest_trade_for_symbols[default_trade_symbol].upper(). \
-                        replace('_', ' ').replace(' SETUP', ''). \
-                        replace('EMA ', '').replace('SMA ', '') + \
-                        signal_to_execute_text + ']\n' + \
+                    replace('_', ' ').replace(' SETUP', ''). \
+                    replace('EMA ', '').replace('SMA ', '') + \
+                    signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
                     '\n' + 'Breakout loss:   ' + \
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
@@ -1251,7 +1283,7 @@ try:
             positions = mt5.positions_get(trade_symbol[0])
             if positions is None or len(positions) == 0:
                 trade_peak_profit[index] = 0
-            else:
+            elif remote_enable_auto_trading:
                 symbol_total_profit = 0
                 for pos in positions:
                    symbol_total_profit += pos.profit
@@ -1285,7 +1317,7 @@ try:
                             break
 
         # 10) handle trade entry detection and followup actions
-        if enable_auto_trade_entry_testing:
+        if enable_auto_trade_entry_testing and remote_enable_auto_trading:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
@@ -1477,6 +1509,13 @@ try:
                             writer.writerow([(datetime.now(timezone.utc) + \
                             timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),
                             trade_entry_signal,signal_to_execute])
+
+                # at every timeframe period check for remote instruction
+                # can be any public website URL, in this case GitHub gist
+                # this allows risk engine to run and be controlled remotely
+                # for example to pause and continue for a special reason
+                if enable_remote_instruction:
+                    Thread(target=read_remote_instruction, args=[remote_instruction_url]).start()
 
         # 11) handle pre-defined keys to place or close trades
         # will wait up to polling_period_in_sec delay but
