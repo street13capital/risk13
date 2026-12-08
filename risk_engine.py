@@ -264,7 +264,7 @@ profit_setting = [0.618, 0.786, 1.0, 1.25]
 # similarly for +4.0R, +6.5R to lock profits,
 # trailing even tighter with 0.25R and 0.13R.
 protective_stop = True
-protective_setting = [(1.5, 0.5),
+protective_setting = [(1.0, 0.5),
                       (4.0, 0.25),
                       (6.5, 0.13)]
 
@@ -690,6 +690,16 @@ def sma_reversion_setup(symbol):
     else:
         return 'WAIT'
 
+def refresh_daily_peak_balance():
+    account = mt5.account_info()
+    daily_peak_balance = account.balance + capital_park_in_bank
+    # refresh weekly peak balance on new week
+    if datetime.now(timezone.utc).weekday() == 0:
+        weekly_peak_balance = daily_peak_balance
+    with open(risk_data_file, 'w') as f:
+        f.write(f'{current_date},{daily_peak_balance:.2f},'
+            f'{weekly_peak_balance:.2f},{capital_park_in_bank:.2f}')
+
 # 1) connect to local MT5 instance running on macOS.
 # using python keyring to securely store credentials,
 # then continue with other initialisation prepwork.
@@ -751,6 +761,7 @@ trading_hours_per_session = total_trading_hours / total_trading_sessions
 # reset if UTC time starts a new day, ie Singapore time 8am
 # that is a good reset time at the start of Asia time zone
 current_date = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+last_saved_date = None # handle main loop reference for fresh init
 if os.path.exists(risk_data_file):
     with open(risk_data_file, 'r') as f:
         last_saved_date, last_saved_balance, saved_weekly_balance, \
@@ -761,14 +772,7 @@ if os.path.exists(risk_data_file):
             daily_peak_balance = float(last_saved_balance)
         else:
             # refresh daily peak balance on new day
-            account = mt5.account_info()
-            daily_peak_balance = account.balance + capital_park_in_bank
-            # refresh weekly peak balance on new week
-            if datetime.now(timezone.utc).weekday() == 0:
-                weekly_peak_balance = daily_peak_balance
-            with open(risk_data_file, 'w') as f:
-                f.write(f'{current_date},{daily_peak_balance:.2f},'
-                    f'{weekly_peak_balance:.2f},{capital_park_in_bank:.2f}')
+            refresh_daily_peak_balance()
 else:
     account = mt5.account_info()
     daily_peak_balance = account.balance + capital_park_in_bank
@@ -844,6 +848,15 @@ try:
             # 6) update daily peak balance and store it
             # then calculate daily and weekly risk floors
             # do this within 30-sec loop to save CPU and I/O
+
+            # start off by doing a check on new trading day
+            # to handle case of running engine overnight or
+            # it'll wrongly exceed session limit on new day
+            current_date = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+            if last_saved_date != current_date:
+                last_saved_date = current_date
+                refresh_daily_peak_balance()
+
             if (account.balance + capital_park_in_bank) > daily_peak_balance:
                 daily_peak_balance = account.balance + capital_park_in_bank
                 if daily_peak_balance > weekly_peak_balance:
