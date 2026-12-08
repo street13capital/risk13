@@ -51,7 +51,6 @@ enable_remote_instruction = True
 # for example a GitHub gist using this URL format
 remote_instruction_url = \
 'https://gist.githubusercontent.com/kensoh/efe3bbebdc16b2488d2d33de352426a9/raw'
-
 # below for engine to use, don't touch
 remote_enable_auto_trading = True
 
@@ -1293,6 +1292,7 @@ try:
             if positions is None or len(positions) == 0:
                 trade_peak_profit[index] = 0
             elif remote_enable_auto_trading:
+
                 symbol_total_profit = 0
                 for pos in positions:
                    symbol_total_profit += pos.profit
