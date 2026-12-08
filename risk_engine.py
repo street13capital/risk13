@@ -888,12 +888,20 @@ def key_levels_setup(symbol):
             latest_candles = latest_candles[::-1]
 
     if latest_candles[0].close < key_line and latest_candles[1].close > key_line:
-        return 'BUY'
+        key_levels_setup_signal = 'BUY'
     elif latest_candles[0].close > key_line and latest_candles[1].close < key_line:
-        return 'SELL'
+        key_levels_setup_signal = 'SELL'
     else:
         return 'WAIT'
-    
+
+    # return back the BUY or SELL signal only if not in snooze period
+    # concept is similar to ema_rejection_setup() moving across ranges
+    # so the setups share similar flipping, snooze on consecutive losses
+    if (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
+        return key_levels_setup_signal
+    else:
+        return 'WAIT'
+ 
 def refresh_daily_peak_balance():
     global current_date, account, daily_peak_balance, weekly_peak_balance, capital_park_in_bank
     account = mt5.account_info()
@@ -1304,8 +1312,10 @@ try:
                             - account_balance_history[selected_trade_symbol][-2]
 
                         # evaluate flipping and snoozing only for ema_rejection_setup
+                        # and key_levels_setup because both are based on same concept
                         # for other setups remove the account balance history added in
-                        if latest_trade_for_symbols[default_trade_symbol] != 'ema_rejection_setup':
+                        if latest_trade_for_symbols[default_trade_symbol] not in \
+                        ['ema_rejection_setup', 'key_levels_setup']:
                             account_balance_history[selected_trade_symbol].pop()
                             # below block is specifically for ema_breakout_setup
                             # to skip a breakout trade after a losing breakout trade
@@ -1318,7 +1328,8 @@ try:
                                 if breakout_loss_cooldown_enabled and (breakout_trade_pnl < 0):
                                     have_breakout_loss_recently[selected_trade_symbol] = True
 
-                        # below block is for ema_rejection_setup to reverse signals accordingly
+                        # below block is for ema_rejection_setup and key_levels_setup
+                        # to reverse trade signals accordingly in effort to align with market
                         # heuristics-based switching by checking if algo mismatches market state
                         # the account balance history and clean-up is handled out of below block
                         # in case there are future heuristic logic to be applied to the dataset
@@ -1407,6 +1418,23 @@ try:
                                     else:
                                         signal_to_execute = trade_entry_signal
                                     entry_cut_loss_multiplier = 1.0
+                                else:
+                                    # fifth, check horizontal key levels with key_levels_setup()
+                                    # that setup detects price moving between key price levels
+                                    trade_entry_signal = \
+                                        key_levels_setup(default_trade_symbol)
+                                    if trade_entry_signal != 'WAIT':
+                                        latest_trade_for_symbols[default_trade_symbol] = \
+                                            'key_levels_setup'
+                                        # handle trading reverse when algo mismatches market
+                                        if auto_trade_reverse_signals:
+                                            if trade_entry_signal == 'BUY':
+                                                signal_to_execute = 'SELL'
+                                            elif trade_entry_signal == 'SELL':
+                                                signal_to_execute = 'BUY'
+                                        else:
+                                            signal_to_execute = trade_entry_signal
+                                        entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
                         # avoid placing trades where exchanges and symbols are closed
