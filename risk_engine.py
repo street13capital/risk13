@@ -670,7 +670,7 @@ def update_bollinger_bands(symbol, period):
 
 def sma_reversion_setup(symbol):
     # gravity snapback setup
-    # exceed universe limits
+    # exceeding universe limits
 
     # might not need heuristics logic to avoid re-entry
     # because exceeding range is typically uncommon
@@ -854,7 +854,7 @@ def get_key_levels(df_clean):
                 key_line = lower_line
                 break
 
-    return trend_bias, latest_price, key_line, shortlisted_lines_coefficients
+    return trend_bias, latest_price, key_line
 
 def linear_regression_line(clusters):
     # return best fit of a list of points
@@ -870,6 +870,30 @@ def linear_regression_line(clusters):
             best_value = reference_value
     return best_value
 
+def key_levels_setup(symbol):
+    # electron levels setup
+    # changing energy band
+
+    # derive key horizontal levels, eg base on 24h of 5-min close
+    candles_in_scope = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 288)
+    closed_candles = pd.DataFrame([c[4] for c in candles_in_scope[:-1]])
+    closed_candles.columns = ['Close']
+    key_levels_bias, latest_close, key_line = get_key_levels(closed_candles)
+
+    latest_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
+    if latest_candles is not None and len(latest_candles) == 3:
+        if latest_candles[0][0] > latest_candles[-1][0]:
+            latest_candles = latest_candles[::-1]
+
+    if latest_candles[0].close < key_line and latest_candles[1].close > key_line:
+        return 'BUY'
+    elif latest_candles[0].close > key_line and latest_candles[1].close < key_line:
+        return 'SELL'
+    else:
+        return 'WAIT'
+    
 def refresh_daily_peak_balance():
     global current_date, account, daily_peak_balance, weekly_peak_balance, capital_park_in_bank
     account = mt5.account_info()
