@@ -259,7 +259,7 @@ profit_stop = False
 profit_stop_percentage = 0.618
 profit_setting = [0.618, 0.786, 1.0, 1.25]
 
-# if price moved +1.5R, exit positions when
+# if price moved +1.0R, exit positions when
 # price retraces 0.5R from the peak profit.
 # similarly for +4.0R, +6.5R to lock profits,
 # trailing even tighter with 0.25R and 0.13R.
