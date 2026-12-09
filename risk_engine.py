@@ -107,7 +107,7 @@ momentum_setup_candles_threshold = 10
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
 # when sending failed orders repeatedly
-account_autotrade_minimum_balance = 4
+account_autotrade_minimum_balance = 5
 
 # obviously need below override to run code block
 # and distributed daily risk to avoid deep drawdown
@@ -931,7 +931,7 @@ def key_levels_setup(symbol):
 
     # return back the BUY or SELL signal only if not in snooze period
     # concept is similar to ema_rejection_setup() moving across ranges
-    # so they share snoozing on consecutive losses (flipping not useful)
+    # they share snoozing on consecutive losses (but not the flipping)
     if (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
         return key_levels_setup_signal
     else:
@@ -1450,9 +1450,9 @@ try:
                                             temp_balance_list.pop())
 
                     # now do trade signal checks, sanity checks, execution and logging
-                    # first, check for reversion setup to avoid entering extremes
-                    # define signal_to_execute and entry_cut_loss_multiplier
-                    # independently for granular control of different setups
+                    # first, check mean reversion setup to avoid entering extremes
+                    # signal_to_execute and entry_cut_loss_multiplier are defined
+                    # independently for potential granular control of the setups
                     trade_entry_signal = sma_reversion_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
@@ -1460,14 +1460,14 @@ try:
                         entry_cut_loss_multiplier = 1.0
                     else:
                         # second, check for momentum using momentum_setup() for signal
-                        # that setup detects a strong directional trend to enter it
+                        # that setup detects a strong directional trend to trade it
                         trade_entry_signal = momentum_setup(default_trade_symbol)
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
                             signal_to_execute = trade_entry_signal
                             entry_cut_loss_multiplier = 1.0
                         else:
-                            # third, check the smaller trend ema_breakout_setup() for signal
+                            # third, check the smaller period ema_breakout_setup() for signal
                             # that setup detects mid trend continuation post ema_rejection_setup()
                             trade_entry_signal = ema_breakout_setup(default_trade_symbol)
                             if trade_entry_signal != 'WAIT':
@@ -1476,13 +1476,13 @@ try:
                                 signal_to_execute = trade_entry_signal
                                 entry_cut_loss_multiplier = 1.0
                             else:
-                                # fourth, check the bigger trend ema_rejection_setup() for signal
+                                # fourth, check bigger period ema_rejection_setup() for signal
                                 # that setup detects the start of a new trend or continuation
                                 trade_entry_signal = ema_rejection_setup(default_trade_symbol)
                                 if trade_entry_signal != 'WAIT':
                                     latest_trade_for_symbols[default_trade_symbol] = \
                                         'ema_rejection_setup'
-                                    # handle trading reverse of signal when algo mismatches market
+                                    # handle trading reverse signal when algo mismatches market
                                     if auto_trade_reverse_signals:
                                         if trade_entry_signal == 'BUY':
                                             signal_to_execute = 'SELL'
@@ -1499,15 +1499,8 @@ try:
                                     if trade_entry_signal != 'WAIT':
                                         latest_trade_for_symbols[default_trade_symbol] = \
                                             'key_levels_setup'
-                                        # handle trading reverse when algo mismatches market
-                                        # it seems the setup has positive bias don't negate it
-                                        if False and auto_trade_reverse_signals:
-                                            if trade_entry_signal == 'BUY':
-                                                signal_to_execute = 'SELL'
-                                            elif trade_entry_signal == 'SELL':
-                                                signal_to_execute = 'BUY'
-                                        else:
-                                            signal_to_execute = trade_entry_signal
+                                        # setup seems positive bias, don't negate it
+                                        signal_to_execute = trade_entry_signal
                                         entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
@@ -1537,9 +1530,12 @@ try:
                                     cut_loss_multiplier * entry_cut_loss_multiplier)
                                 print('[' + signal_to_execute + ' ORDER SENT]')
                                 # make initial baseline reference for account balance
+                                # if there isn't any reference from an earlier trade
+                                # for ema_rejection_setup() and key_levels_setup()
                                 if len(account_balance_history[selected_trade_symbol]) == 0:
                                     account_balance_history[selected_trade_symbol].\
                                         append(account.balance)
+                                # make initial baseline reference for these 2 setups
                                 if latest_trade_for_symbols[default_trade_symbol] in \
                                 ['ema_breakout_setup', 'sma_reversion_setup']:
                                     breakout_pre_trade_balance[selected_trade_symbol] = \
