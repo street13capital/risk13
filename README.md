@@ -15,7 +15,7 @@ This repo is an intraday risk engine to assist with risk management for my discr
 |trend guardrail|block opening trades against trend bias on chosen timeframe|
 |disable adding|default setting to limit risk by not allowing adding to position|
 |tighter cut loss|optional setting to cut at 38.2% of trade risk instead of full risk|
-|volatility sizing|setting to auto-size trades and stop loss base on market volatility|
+|volatility sizing|setting to auto-size trade and stop loss base on market volatility|
 |range multiplier|setting to adjust trade size and stop loss for unusual volatility|
 |next trade size|show next trade size accounting for remaining daily risk limit|
 |swing budget|show risk budget in swing trading mode, factoring stop losses|
