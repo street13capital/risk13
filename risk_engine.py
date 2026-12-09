@@ -89,8 +89,10 @@ auto_trade_snooze_seed_delay = 1800
 aggressive_expanding_universe = True
 
 # filtering for ema_breakout_setup()
-# if breakout loss, skip next breakout
-# chance of failure higher than baseline
+# and countertrend sma_reversion_setup()
+# if breakout/reversion loss skip next trade
+# chance of failure maybe higher than baseline
+# both strong sharp moves attract same traders
 breakout_loss_cooldown_enabled = True
 
 # setting to allow open and close of the
@@ -645,8 +647,11 @@ def momentum_setup(symbol):
     # give signals on hitting 10 and reset count
     # the > 10 and < -10 is to handle cases where
     # there is already open position at 10th count
+
     # reverse buy and sell signals originally designed for 1-min timeframe
     # for 5-min timeframe it seems that the market favours mean reversion
+    # ie to have 10 red or green 5-minute candles might be more likely
+    # to have the 11th candle reverse rather than move continuation
 
     global total_continuous_candles
     if total_continuous_candles[symbol] == momentum_setup_candles_threshold:
@@ -691,9 +696,9 @@ def sma_reversion_setup(symbol):
     # gravity snapback setup
     # exceeding universe limits
 
-    # might not need heuristics logic to avoid re-entry
-    # because exceeding range is typically uncommon
-    # and self-correcting in nature if it happens
+    # use heuristics to avoid consecutive losses
+    # by grouping with ema_breakout_setup() loss
+    global have_breakout_loss_recently
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
@@ -907,15 +912,23 @@ def key_levels_setup(symbol):
             latest_candles = latest_candles[::-1]
 
     if latest_candles[0].close < key_line and latest_candles[1].close > key_line:
-        key_levels_setup_signal = 'BUY'
+        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
+            have_breakout_loss_recently[selected_trade_symbol] = False
+            return 'WAIT'
+        else:
+            key_levels_setup_signal = 'BUY'
     elif latest_candles[0].close > key_line and latest_candles[1].close < key_line:
-        key_levels_setup_signal = 'SELL'
+        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
+            have_breakout_loss_recently[selected_trade_symbol] = False
+            return 'WAIT'
+        else:
+            key_levels_setup_signal = 'SELL'
     else:
         return 'WAIT'
 
     # return back the BUY or SELL signal only if not in snooze period
     # concept is similar to ema_rejection_setup() moving across ranges
-    # so the setups share similar flipping, snooze on consecutive losses
+    # so they share snooze on consecutive losses (flipping not useful)
     if (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
         return key_levels_setup_signal
     else:
@@ -933,18 +946,24 @@ def refresh_daily_peak_balance():
             f'{weekly_peak_balance:.2f},{capital_park_in_bank:.2f}')
 
 def read_remote_instruction(remote_url):
-    global remote_enable_auto_trading
+    global remote_enable_auto_trading, force_subloop_refresh, force_refresh_msg
     try:
         remote_instruction = ''
         # assume Python3 is being used because Python 2 is so obsolete
         remote_instruction = urllib.request.urlopen(remote_url).read().decode()
         if 'RUN' in remote_instruction.upper():
-            remote_enable_auto_trading = True
+            if not remote_enable_auto_trading:
+                remote_enable_auto_trading = True
+                force_subloop_refresh = True
+                force_refresh_msg = '\n[AUTO-TRADING ENABLED]'
         elif 'PAUSE' in remote_instruction.upper():
-            remote_enable_auto_trading = False
-
+            if remote_enable_auto_trading:
+                remote_enable_auto_trading = False
+                force_subloop_refresh = True
+                force_refresh_msg = '\n[AUTO-TRADING DISABLED]'
     except:
         # don't block main process on any error
+        # crashing the process could be worse off
         pass
 
 # 1) connect to local MT5 instance running on macOS.
@@ -1206,7 +1225,7 @@ try:
                     replace('EMA ', '').replace('SMA ', '') + \
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
-                    '\n' + 'Breakout loss:   ' + \
+                    '\n' + 'Break/Rev loss:  ' + \
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
                     'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
@@ -1352,8 +1371,8 @@ try:
                         closed_trade_pnl = account_balance_history[selected_trade_symbol][-1] \
                             - account_balance_history[selected_trade_symbol][-2]
 
-                        # evaluate flipping and snoozing only for ema_rejection_setup
-                        # and key_levels_setup because both are based on same concept
+                        # evaluate flipping and snoozing only for ema_rejection_setup()
+                        # and key_levels_setup() because both are based on same concept
                         # for other setups remove the account balance history added in
                         if latest_trade_for_symbols[default_trade_symbol] not in \
                         ['ema_rejection_setup', 'key_levels_setup']:
@@ -1362,14 +1381,18 @@ try:
                             # to skip a breakout trade after a losing breakout trade
                             # because the chance of a failure is higher than normal
                             # this reduces cost by averting a likely losing trade
-                            if latest_trade_for_symbols[default_trade_symbol] == \
-                            'ema_breakout_setup':
+                            # also apply this to sma_reversion_setup() to avoid
+                            # reopening the same setup trades on a losing bias
+                            # if reversion cannot work, breakout might not work?
+                            # intention is to throttle potential losing streaks
+                            if latest_trade_for_symbols[default_trade_symbol] in \
+                            ['ema_breakout_setup', 'sma_reversion_setup']:
                                 breakout_trade_pnl = account.balance - \
                                     breakout_pre_trade_balance[selected_trade_symbol]
                                 if breakout_loss_cooldown_enabled and (breakout_trade_pnl < 0):
                                     have_breakout_loss_recently[selected_trade_symbol] = True
 
-                        # below block is for ema_rejection_setup and key_levels_setup
+                        # below block is for ema_rejection_setup() and possibly key_levels_setup()
                         # to reverse trade signals accordingly in effort to align with market
                         # heuristics-based switching by checking if algo mismatches market state
                         # the account balance history and clean-up is handled out of below block
@@ -1382,12 +1405,17 @@ try:
                                     if (account_balance_history[selected_trade_symbol][-1-n] - \
                                     account_balance_history[selected_trade_symbol][-2-n]) < 0:
                                         consecutive_losses += 1
-                            if consecutive_losses == auto_trade_heuristics_lookback:
+                            # apply switching of direction only for ema_rejection_setup()
+                            if consecutive_losses == auto_trade_heuristics_lookback and \
+                            latest_trade_for_symbols[default_trade_symbol]=='ema_rejection_setup':
                                 # reverse trade strategy and reset account balance history
                                 # need reset for symbol to restart counting consecutive losses
                                 auto_trade_reverse_signals = not auto_trade_reverse_signals
                                 account_balance_history[selected_trade_symbol] = []
-                            if auto_trade_snooze_enabled:
+                            # apply snoozing for both ema_rejection_setup() and key_levels_setup()
+                            if auto_trade_snooze_enabled and \
+                            latest_trade_for_symbols[default_trade_symbol] in \
+                            ['ema_rejection_setup', 'key_levels_setup']:
                                 if closed_trade_pnl < 0:
                                     symbol_consecutive_losses[selected_trade_symbol] += 1
                                 else:
@@ -1468,7 +1496,8 @@ try:
                                         latest_trade_for_symbols[default_trade_symbol] = \
                                             'key_levels_setup'
                                         # handle trading reverse when algo mismatches market
-                                        if auto_trade_reverse_signals:
+                                        # it seems the setup has positive bias don't negate it
+                                        if False and auto_trade_reverse_signals:
                                             if trade_entry_signal == 'BUY':
                                                 signal_to_execute = 'SELL'
                                             elif trade_entry_signal == 'SELL':
@@ -1507,8 +1536,8 @@ try:
                                 if len(account_balance_history[selected_trade_symbol]) == 0:
                                     account_balance_history[selected_trade_symbol].\
                                         append(account.balance)
-                                if latest_trade_for_symbols[default_trade_symbol] == \
-                                'ema_breakout_setup':
+                                if latest_trade_for_symbols[default_trade_symbol] in \
+                                ['ema_breakout_setup', 'sma_reversion_setup']:
                                     breakout_pre_trade_balance[selected_trade_symbol] = \
                                         account.balance
                                 trade_position_open[selected_trade_symbol] = True
