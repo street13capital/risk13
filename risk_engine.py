@@ -160,7 +160,7 @@ auto_adjust_volatility = True
 # range multiplier optional setting
 # for heightened or tightened range
 # in various markets across symbols
-volatile_markets = True
+volatile_markets = False
 very_quiet_markets = False
 if volatile_markets:
     trade_range_multiplier = 2.0
@@ -236,6 +236,13 @@ watchlist_symbols = [('EURUSD', 0.000222 / trade_range_multiplier,
 # set selected symbol from above watchlist
 # 0 is the first one, 1 is second one etc
 selected_trade_symbol = 1
+
+# baseline watchlist for volatility handling
+watchlist_symbols_baseline = []
+for symbol in watchlist_symbols:
+    watchlist_symbols_baseline.append((symbol[0], \
+                                       symbol[1] * trade_range_multiplier, \
+                                       symbol[2] / timeframe_multiplier / trade_range_multiplier))
 
 # define list to track peak profits for symbols
 trade_peak_profit = [0] * len(watchlist_symbols)
@@ -1109,13 +1116,30 @@ try:
             # first get range from current bollinger values which are +- 2 standard deviation
             current_price_range = current_bollinger_for_symbols[default_trade_symbol]['upper'] - \
                                   current_bollinger_for_symbols[default_trade_symbol]['lower']
+
             # then make adjustments base on range setting now and price range
-            if volatile_markets:
-                pass
-            elif very_quiet_markets:
-                pass
+            if current_price_range >= 2 * watchlist_symbols_baseline[selected_trade_symbol][2]:
+                volatile_markets = True
+                very_quiet_markets = False
+                trade_range_multiplier = 2.0
+            elif current_price_range <= 0.5 * watchlist_symbols_baseline[selected_trade_symbol][2]:
+                very_quiet_markets = True
+                volatile_markets = False
+                trade_range_multiplier = 0.5
             else:
-                pass
+                volatile_markets = False
+                very_quiet_markets = False
+                trade_range_multiplier = 1.0
+
+            # update various variables for trade size and stop loss points
+            trade_size_constant = watchlist_symbols_baseline[selected_trade_symbol][1] \
+                                  / trade_range_multiplier
+            default_stop_loss_pips = watchlist_symbols_baseline[selected_trade_symbol][2] \
+                                     * timeframe_multiplier * trade_range_multiplier
+            if micro_trading_enabled:
+                trade_size_constant /= 10
+            elif light_trading_enabled:
+                trade_size_constant /= 2
 
         # 6) only print periodically to reduce cpu usage
         # if enabled, log intraday equity periodically
@@ -1230,12 +1254,18 @@ try:
                         signal_to_execute_text = ' ' + signal_to_execute
                     else:
                         signal_to_execute_text = ''
+                    if volatile_markets:
+                        volatility_description_text = 'High' 
+                    elif very_quiet_markets:
+                        volatility_description_text = 'Quiet'
+                    else:
+                        volatility_description_text = 'Normal'
+                    snooze_minutes_left = max(0, \
+                        round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
                     if remote_enable_auto_trading:
                         engine_remotely_disabled_text = ''
                     else:
                         engine_remotely_disabled_text = '\n[AUTO-TRADING DISABLED]\n'
-                    snooze_minutes_left = max(0, \
-                        round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
                     trend_bias_text += '\n[' + \
                     latest_trade_for_symbols[default_trade_symbol].upper(). \
                     replace('_', ' ').replace(' SETUP', ''). \
@@ -1247,6 +1277,7 @@ try:
                     'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
+                    '\n' + 'Volatility now: ' + volatility_description_text + '\n' + \
                     engine_remotely_disabled_text
                     # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
