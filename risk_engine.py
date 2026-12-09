@@ -1277,7 +1277,7 @@ try:
                     'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
-                    '\n' + 'Volatility now: ' + volatility_description_text + '\n' + \
+                    'Volatility now:  ' + volatility_description_text + '\n' + \
                     engine_remotely_disabled_text
                     # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
