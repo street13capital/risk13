@@ -650,21 +650,17 @@ def momentum_setup(symbol):
     # for > 10 and < -10 let momentum_count() reset
     # happens if there is open position at 10th count
 
-    # reverse buy and sell signals originally designed for 1-min timeframe
-    # for 5-min timeframe it seems that the market favours mean reversion
-    # ie to have 10 red or green 5-minute candles might be more likely
-    # to have the 11th candle reverse rather than move continuation
-
-    # no heuristics to throttle this trade setup because it is uncommon
+    # no heuristics to throttle this trade setup
+    # because it is not common on any given day
 
     global total_continuous_candles
     if total_continuous_candles[symbol] == momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
-        return 'SELL'
+        return 'BUY'
 
     elif total_continuous_candles[symbol] == -momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
-        return 'BUY'
+        return 'SELL'
 
     else:
         return 'WAIT'
