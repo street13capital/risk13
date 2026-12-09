@@ -155,7 +155,7 @@ else:
 # range multiplier optional setting
 # for heightened or tightened range
 # in various markets across symbols
-volatile_markets = True
+volatile_markets = False
 very_quiet_markets = False
 if volatile_markets:
     trade_range_multiplier = 2.0
@@ -581,6 +581,7 @@ def ema_breakout_setup(symbol):
             return 'WAIT'
         else:
             return 'BUY'
+
     elif price_zone_change(symbol, 'ema3', 'BELOW', latest_candles) \
     and established_downtrend and emas_are_diverging and close_below_78ema:
         if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
@@ -588,6 +589,7 @@ def ema_breakout_setup(symbol):
             return 'WAIT'
         else:
             return 'SELL'
+
     else:
         return 'WAIT'
 
@@ -644,28 +646,26 @@ def momentum_setup(symbol):
     # - need counting even with position
 
     # momentum_setup_candles_threshold default 10
-    # give signals on hitting 10 and reset count
-    # the > 10 and < -10 is to handle cases where
-    # there is already open position at 10th count
+    # give signals on hitting 10 then reset count
+    # for > 10 and < -10 let momentum_count() reset
+    # happens if there is open position at 10th count
 
     # reverse buy and sell signals originally designed for 1-min timeframe
     # for 5-min timeframe it seems that the market favours mean reversion
     # ie to have 10 red or green 5-minute candles might be more likely
     # to have the 11th candle reverse rather than move continuation
 
+    # no heuristics to throttle this trade setup because it is uncommon
+
     global total_continuous_candles
     if total_continuous_candles[symbol] == momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
         return 'SELL'
-    elif total_continuous_candles[symbol] > momentum_setup_candles_threshold:
-        total_continuous_candles[symbol] = 0
-        return 'WAIT'
+
     elif total_continuous_candles[symbol] == -momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
         return 'BUY'
-    elif total_continuous_candles[symbol] < -momentum_setup_candles_threshold:
-        total_continuous_candles[symbol] = 0
-        return 'WAIT'
+
     else:
         return 'WAIT'
 
@@ -696,8 +696,9 @@ def sma_reversion_setup(symbol):
     # gravity snapback setup
     # exceeding universe limits
 
-    # use heuristics to avoid consecutive losses
-    # by grouping with ema_breakout_setup() loss
+    # use heuristics to avoid potential consecutive losses
+    # by grouping this setup with ema_breakout_setup() loss
+    # both setups sharp big moves attract the same traders
     global have_breakout_loss_recently
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
@@ -930,7 +931,7 @@ def key_levels_setup(symbol):
 
     # return back the BUY or SELL signal only if not in snooze period
     # concept is similar to ema_rejection_setup() moving across ranges
-    # so they share snooze on consecutive losses (flipping not useful)
+    # so they share snoozing on consecutive losses (flipping not useful)
     if (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
         return key_levels_setup_signal
     else:
@@ -962,7 +963,7 @@ def read_remote_instruction(remote_url):
             if remote_enable_auto_trading:
                 remote_enable_auto_trading = False
                 force_subloop_refresh = True
-                force_refresh_msg = '\n[AUTO-TRADING DISABLED]'
+                force_refresh_msg = ''
     except:
         # don't block main process on any error
         # crashing the process could be worse off
@@ -1415,6 +1416,7 @@ try:
                                 auto_trade_reverse_signals = not auto_trade_reverse_signals
                                 account_balance_history[selected_trade_symbol] = []
                             # apply snoozing for both ema_rejection_setup() and key_levels_setup()
+                            # there is no need to double-check from the list but future-proofing
                             if auto_trade_snooze_enabled and \
                             latest_trade_for_symbols[default_trade_symbol] in \
                             ['ema_rejection_setup', 'key_levels_setup']:
