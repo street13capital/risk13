@@ -708,10 +708,20 @@ def sma_reversion_setup(symbol):
 
     if latest_candles[0].close < previous_bollinger_for_symbols[symbol]['upper'] and \
     latest_candles[1].close > current_bollinger_for_symbols[symbol]['upper']:
-        return 'SELL'
+        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
+            have_breakout_loss_recently[selected_trade_symbol] = False
+            return 'WAIT'
+        else:
+            return 'SELL'
+
     elif latest_candles[0].close > previous_bollinger_for_symbols[symbol]['lower'] and \
     latest_candles[1].close < current_bollinger_for_symbols[symbol]['lower']:
-        return 'BUY'
+        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
+            have_breakout_loss_recently[selected_trade_symbol] = False
+            return 'WAIT'
+        else:
+            return 'BUY'
+
     else:
         return 'WAIT'
 
@@ -912,17 +922,9 @@ def key_levels_setup(symbol):
             latest_candles = latest_candles[::-1]
 
     if latest_candles[0].close < key_line and latest_candles[1].close > key_line:
-        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
-            have_breakout_loss_recently[selected_trade_symbol] = False
-            return 'WAIT'
-        else:
-            key_levels_setup_signal = 'BUY'
+        key_levels_setup_signal = 'BUY'
     elif latest_candles[0].close > key_line and latest_candles[1].close < key_line:
-        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
-            have_breakout_loss_recently[selected_trade_symbol] = False
-            return 'WAIT'
-        else:
-            key_levels_setup_signal = 'SELL'
+        key_levels_setup_signal = 'SELL'
     else:
         return 'WAIT'
 
