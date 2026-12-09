@@ -152,10 +152,15 @@ if enable_tight_cut_loss:
 else: 
     cut_loss_multiplier = 1.0
 
+# setting to dynamically adjust
+# trade size and stop loss base on
+# the current market volatility
+auto_adjust_volatility = True
+
 # range multiplier optional setting
 # for heightened or tightened range
 # in various markets across symbols
-volatile_markets = False
+volatile_markets = True
 very_quiet_markets = False
 if volatile_markets:
     trade_range_multiplier = 2.0
@@ -1099,7 +1104,20 @@ try:
             # which would be a close of timeframe candle
             update_bollinger_bands(default_trade_symbol, 13)
 
-        # 5) only print periodically to reduce cpu usage
+        # 5) check volatility to adjust trade size and stop loss accordingly
+        if auto_adjust_volatility:
+            # first get range from current bollinger values which are +- 2 standard deviation
+            current_price_range = current_bollinger_for_symbols[default_trade_symbol]['upper'] - \
+                                  current_bollinger_for_symbols[default_trade_symbol]['lower']
+            # then make adjustments base on range setting now and price range
+            if volatile_markets:
+                pass
+            elif very_quiet_markets:
+                pass
+            else:
+                pass
+
+        # 6) only print periodically to reduce cpu usage
         # if enabled, log intraday equity periodically
         current_time = time.monotonic()
         if ((current_time - last_printout_time) >= 30) or force_subloop_refresh:
@@ -1110,7 +1128,7 @@ try:
             # print risk notice once per print cycle
             risk_exceeded_printed = False
 
-            # 6) update daily peak balance and store it
+            # 7) update daily peak balance and store it
             # then calculate daily and weekly risk floors
             # do this within 30-sec loop to save CPU and I/O
 
@@ -1269,7 +1287,7 @@ try:
                         round(account.equity + capital_park_in_bank, 2)
                     ])
 
-        # 7) check if trades exceeded trades risk limit
+        # 8) check if trades exceeded trades risk limit
         # then flatten all open positions to force close
         # this effectively acts as stop loss at trade limit
         for trade_symbol in watchlist_symbols:
@@ -1285,7 +1303,7 @@ try:
                     flatten_all_positions(trade_symbol[0])
                     print('[TRADE RISK EXCEEDED]')
 
-        # 8) check if equity exceeded daily risk limit
+        # 9) check if equity exceeded daily risk limit
         # then flatten all open positions if there is any
         if weekly_risk_floor > daily_risk_floor:
             if (account.equity + capital_park_in_bank) < weekly_risk_floor:
@@ -1303,7 +1321,7 @@ try:
                 else:
                     print('[DAILY RISK EXCEEDED]')
 
-        # 9) breakeven and protective stops to limit loss and protect profit
+        # 10) breakeven and protective stops to limit loss and protect profit
         trade_risk_amount = trade_risk_percentage * daily_peak_balance
         for index, trade_symbol in enumerate(watchlist_symbols): 
             positions = mt5.positions_get(trade_symbol[0])
@@ -1343,7 +1361,7 @@ try:
                             print(f'[{threshold[0]}R STOP TRIGGERED]')
                             break
 
-        # 10) handle trade entry detection and followup actions
+        # 11) handle trade entry detection and followup actions
         if enable_auto_trade_entry_testing:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
@@ -1551,7 +1569,7 @@ try:
                 if enable_remote_instruction:
                     Thread(target=read_remote_instruction, args=[remote_instruction_url]).start()
 
-        # 11) handle pre-defined keys to place or close trades
+        # 12) handle pre-defined keys to place or close trades
         # will wait up to polling_period_in_sec delay but
         # immediately execute on keypress detected 
         if enable_keys_to_trade:
@@ -1711,7 +1729,7 @@ except KeyboardInterrupt:
     pass
 
 finally:
-    # 12) terminate engine process by sending shutdown to MT5
+    # 13) terminate engine process by sending shutdown to MT5
     # clear screen and resize back terminal window if needed
     sys.stdout.write("\033[H\033[2J\033[3J")
     sys.stdout.flush()
