@@ -1111,35 +1111,38 @@ try:
             # which would be a close of timeframe candle
             update_bollinger_bands(default_trade_symbol, 13)
 
-        # 5) check volatility to adjust trade size and stop loss accordingly
-        if auto_adjust_volatility:
-            # first get range from current bollinger values which are +- 2 standard deviation
-            current_price_range = current_bollinger_for_symbols[default_trade_symbol]['upper'] - \
-                                  current_bollinger_for_symbols[default_trade_symbol]['lower']
+            # 5) check volatility to adjust trade size and stop loss accordingly
+            if auto_adjust_volatility:
+                # first get range from current bollinger values which are +- 2 standard deviation
+                current_price_range = \
+                    current_bollinger_for_symbols[default_trade_symbol]['upper'] - \
+                    current_bollinger_for_symbols[default_trade_symbol]['lower']
 
-            # then make adjustments base on range setting now and price range
-            if current_price_range >= 2 * watchlist_symbols_baseline[selected_trade_symbol][2]:
-                volatile_markets = True
-                very_quiet_markets = False
-                trade_range_multiplier = 2.0
-            elif current_price_range <= 0.5 * watchlist_symbols_baseline[selected_trade_symbol][2]:
-                very_quiet_markets = True
-                volatile_markets = False
-                trade_range_multiplier = 0.5
-            else:
-                volatile_markets = False
-                very_quiet_markets = False
-                trade_range_multiplier = 1.0
+                # then make adjustments base on range setting now and price range
+                if current_price_range >= 2 * \
+                watchlist_symbols_baseline[selected_trade_symbol][2]:
+                    volatile_markets = True
+                    very_quiet_markets = False
+                    trade_range_multiplier = 2.0
+                elif current_price_range <= 0.5 * \
+                watchlist_symbols_baseline[selected_trade_symbol][2]:
+                    very_quiet_markets = True
+                    volatile_markets = False
+                    trade_range_multiplier = 0.5
+                else:
+                    volatile_markets = False
+                    very_quiet_markets = False
+                    trade_range_multiplier = 1.0
 
-            # update various variables for trade size and stop loss points
-            trade_size_constant = watchlist_symbols_baseline[selected_trade_symbol][1] \
-                                  / trade_range_multiplier
-            default_stop_loss_pips = watchlist_symbols_baseline[selected_trade_symbol][2] \
-                                     * timeframe_multiplier * trade_range_multiplier
-            if micro_trading_enabled:
-                trade_size_constant /= 10
-            elif light_trading_enabled:
-                trade_size_constant /= 2
+                # update various variables for trade size and stop loss points
+                trade_size_constant = watchlist_symbols_baseline[selected_trade_symbol][1] \
+                                    / trade_range_multiplier
+                default_stop_loss_pips = watchlist_symbols_baseline[selected_trade_symbol][2] \
+                                       * timeframe_multiplier * trade_range_multiplier
+                if micro_trading_enabled:
+                    trade_size_constant /= 10
+                elif light_trading_enabled:
+                    trade_size_constant /= 2
 
         # 6) only print periodically to reduce cpu usage
         # if enabled, log intraday equity periodically
@@ -1397,10 +1400,15 @@ try:
             tick = mt5.symbol_info_tick(default_trade_symbol)
             current_entry_bucket = int(tick.time) // \
                 trend_bias_timeframes[selected_trade_timeframe][2]
+
             # skip first pass to generate previous period EMAs data
             if last_entry_checked_bucket == -1:
                 last_entry_checked_bucket = current_entry_bucket
-            if current_entry_bucket != last_entry_checked_bucket:
+
+            # the added condition at second line to solve race condition
+            # (need EMAs and Bollinger update first for signal and sizing)
+            if current_entry_bucket != last_entry_checked_bucket and \
+            current_entry_bucket <= last_emas_checked_bucket:
                 last_entry_checked_bucket = current_entry_bucket
 
                 # counting for momentum candles before if block because
