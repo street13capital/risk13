@@ -68,12 +68,12 @@ enable_auto_trade_place_trades = True
 # when there are consecutive trade losses
 # defined by heuristics lookback number
 # these are for the ema_rejection_setup()
-auto_trade_heuristics_switch = True
+auto_trade_heuristics_switch = False
 auto_trade_heuristics_lookback = 1
 
 # flag to track if reverse trade signal
 # default True as market is mostly ranging
-auto_trade_reverse_signals = True
+auto_trade_reverse_signals = False
 
 # snooze on consecutive threshold losses
 # because market is just taking money away
@@ -275,7 +275,7 @@ FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDU
 # exit breakeven to avoid cut at normal cutloss.
 # it could be price moved but not working out
 # so the entry signal might be invalidated.
-breakeven_stop = True
+breakeven_stop = False
 breakeven_setting = 0.382
 
 # profit stops at pre-defined thresholds.
@@ -1449,27 +1449,33 @@ try:
                                     have_breakout_loss_recently[selected_trade_symbol] = True
 
                         # below block is for ema_rejection_setup() and possibly key_levels_setup()
-                        # to reverse trade signals accordingly in effort to align with market
+                        # to reverse trade signals accordingly in an attempt to align with market
                         # heuristics-based switching by checking if algo mismatches market state
                         # the account balance history and clean-up is handled out of below block
                         # in case there are future heuristic logic to be applied to the dataset
-                        elif auto_trade_heuristics_switch:
+                        else:
+                            # remove account balance history record for any other setups
+                            # to not mess up losses tracking for ema_rejection_setup()
+                            if latest_trade_for_symbols[default_trade_symbol] != \
+                            'ema_rejection_setup':
+                                account_balance_history[selected_trade_symbol].pop()
+                            # else apply switching of direction for ema_rejection_setup()
                             # heuristics logic to decide whether to flip trading strategy
-                            consecutive_losses = 0
-                            for n in range(auto_trade_heuristics_lookback):
-                                if len(account_balance_history[selected_trade_symbol]) > (n+1):
-                                    if (account_balance_history[selected_trade_symbol][-1-n] - \
-                                    account_balance_history[selected_trade_symbol][-2-n]) < 0:
-                                        consecutive_losses += 1
-                            # apply switching of direction only for ema_rejection_setup()
-                            if consecutive_losses == auto_trade_heuristics_lookback and \
-                            latest_trade_for_symbols[default_trade_symbol]=='ema_rejection_setup':
-                                # reverse trade strategy and reset account balance history
-                                # need reset for symbol to restart counting consecutive losses
-                                auto_trade_reverse_signals = not auto_trade_reverse_signals
-                                account_balance_history[selected_trade_symbol] = []
-                            # apply snoozing for both ema_rejection_setup() and key_levels_setup()
-                            # there is no need to double-check from the list but future-proofing
+                            elif auto_trade_heuristics_switch:
+                                consecutive_losses = 0
+                                for n in range(auto_trade_heuristics_lookback):
+                                    if len(account_balance_history[selected_trade_symbol])>(n+1):
+                                        if (account_balance_history[selected_trade_symbol][-1-n] \
+                                        - account_balance_history[selected_trade_symbol][-2-n])<0:
+                                            consecutive_losses += 1
+                                if consecutive_losses == auto_trade_heuristics_lookback:
+                                    # reverse trade strategy and reset account balance history
+                                    # need reset for symbol to restart counting consecutive losses
+                                    auto_trade_reverse_signals = not auto_trade_reverse_signals
+                                    account_balance_history[selected_trade_symbol] = []
+
+                            # apply snoozing for ema_rejection_setup() and key_levels_setup()
+                            # there is no need to check from the list but future-proofing here
                             if auto_trade_snooze_enabled and \
                             latest_trade_for_symbols[default_trade_symbol] in \
                             ['ema_rejection_setup', 'key_levels_setup']:
