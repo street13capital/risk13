@@ -1473,6 +1473,8 @@ try:
                                     # need reset for symbol to restart counting consecutive losses
                                     auto_trade_reverse_signals = not auto_trade_reverse_signals
                                     account_balance_history[selected_trade_symbol] = []
+                            else:
+                                account_balance_history[selected_trade_symbol] = []
 
                             # apply snoozing for ema_rejection_setup() and key_levels_setup()
                             # there is no need to check from the list but future-proofing here
