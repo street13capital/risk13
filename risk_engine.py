@@ -69,12 +69,12 @@ enable_auto_trade_place_trades = True
 # when there are consecutive trade losses
 # defined by heuristics lookback number
 # these are for the ema_rejection_setup()
-auto_trade_heuristics_switch = False
+auto_trade_heuristics_switch = True
 auto_trade_heuristics_lookback = 1
 
 # flag to track if reverse trade signal
 # default True as market is mostly ranging
-auto_trade_reverse_signals = False
+auto_trade_reverse_signals = True
 
 # snooze on consecutive threshold losses
 # because market is just taking money away
@@ -1301,9 +1301,9 @@ try:
                     str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
+                    'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     engine_remotely_disabled_text
-                    # 'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
                     # '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
