@@ -275,7 +275,7 @@ FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDU
 # exit breakeven to avoid cut at normal cutloss.
 # it could be price moved but not working out
 # so the entry signal might be invalidated.
-breakeven_stop = False
+breakeven_stop = True
 breakeven_setting = 0.382
 
 # profit stops at pre-defined thresholds.
@@ -588,7 +588,8 @@ def ema_breakout_setup(symbol):
     # even if the trade signal is ignored at ema breakout setup
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
     and established_uptrend and emas_are_diverging and close_above_78ema:
-        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
+        if False and breakout_loss_cooldown_enabled and \
+        have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
         else:
@@ -596,7 +597,8 @@ def ema_breakout_setup(symbol):
 
     elif price_zone_change(symbol, 'ema3', 'BELOW', latest_candles) \
     and established_downtrend and emas_are_diverging and close_below_78ema:
-        if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
+        if False and breakout_loss_cooldown_enabled and \
+        have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
         else:
@@ -1275,13 +1277,13 @@ try:
                     replace('EMA ', '').replace('SMA ', '') + \
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
-                    '\n' + 'Break/Rev loss:  ' + \
+                    '\n' + 'Reversion loss:  ' + \
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
-                    # 'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     engine_remotely_disabled_text
+                    # 'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
                     # '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
@@ -1441,8 +1443,9 @@ try:
                             # reopening the same setup trades on a losing bias
                             # if reversion cannot work, breakout might not work?
                             # intention is to throttle potential losing streaks
+                            # try snoozing only for the sma_reversion_setup()
                             if latest_trade_for_symbols[default_trade_symbol] in \
-                            ['ema_breakout_setup', 'sma_reversion_setup']:
+                            ['sma_reversion_setup']:
                                 breakout_trade_pnl = account.balance - \
                                     breakout_pre_trade_balance[selected_trade_symbol]
                                 if breakout_loss_cooldown_enabled and (breakout_trade_pnl < 0):
@@ -1597,8 +1600,9 @@ try:
                                     account_balance_history[selected_trade_symbol].\
                                         append(account.balance)
                                 # make initial baseline reference for these 2 setups
+                                # try snoozing only for sma_reversion_setup()
                                 if latest_trade_for_symbols[default_trade_symbol] in \
-                                ['ema_breakout_setup', 'sma_reversion_setup']:
+                                ['sma_reversion_setup']:
                                     breakout_pre_trade_balance[selected_trade_symbol] = \
                                         account.balance
                                 trade_position_open[selected_trade_symbol] = True
