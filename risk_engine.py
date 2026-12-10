@@ -46,12 +46,13 @@ total_trading_sessions = 5
 # this allows risk engine to be run and controlled remotely
 # provide instruction RUN = run, PAUSE = pause (no STOP)
 # set this flag to enable or disable remote control
-enable_remote_instruction = True
+enable_remote_instruction = False
+
 # set this URL to a webpage you control and can edit
 # for example a GitHub gist using this URL format
 remote_instruction_url = \
 'https://gist.githubusercontent.com/kensoh/efe3bbebdc16b2488d2d33de352426a9/raw'
-# below for engine to use, don't touch
+# below for internal use, don't touch
 remote_enable_auto_trading = True
 
 # reduce terminal size to fit output
@@ -77,28 +78,28 @@ auto_trade_reverse_signals = False
 
 # snooze on consecutive threshold losses
 # because market is just taking money away
-# from the trade strategies at the moment
+# from the trade strateg(ies) at the moment
 auto_trade_snooze_enabled = True
 auto_trade_snooze_threshold = 3
 auto_trade_snooze_seed_delay = 1800
 
 # aggressive mode for ema_breakout_setup()
 # by ignoring the impact of larger 78ema
-# this catches sharp reversals below it
-# where it's not aligned to other emas
+# this catches sharp reversals across it
+# where it's not yet aligned to other emas
 aggressive_expanding_universe = True
 
-# filtering for ema_breakout_setup()
-# and countertrend sma_reversion_setup()
-# if breakout/reversion loss skip next trade
+# filtering for sma_reversion_setup()
+# and possibly ema_breakout_setup()
+# if have a loss skip next trade
 # chance of failure maybe higher than baseline
-# both strong sharp moves attract same traders
+# both setups sharp moves attract same traders
 breakout_loss_cooldown_enabled = True
 
 # setting to allow open and close of the
 # same candle as a change in price zone
 # instead of just previous candle close
-# and current candle close as signal
+# and current candle close as the signal
 flexible_price_zone_change = True
 
 # threshold to trigger momentum signal
@@ -109,8 +110,8 @@ momentum_setup_candles_threshold = 10
 # when sending failed orders repeatedly
 account_autotrade_minimum_balance = 5
 
-# obviously need below override to run code block
-# and distributed daily risk to avoid deep drawdown
+# need below override to run that code block and
+# distributed daily risk to avoid deep drawdown
 if enable_auto_trade_place_trades:
     enable_auto_trade_entry_testing = True
     distributed_daily_risk = True
@@ -146,15 +147,18 @@ disable_adding_trades = True
 # cut at fraction of trade risk instead
 # as price hit -0.382R before +0.382R
 # so it might mean the bias is wrong
+# normally that exits prematurely
+# so it's not a good idea to use
 enable_tight_cut_loss = False
 if enable_tight_cut_loss:
     cut_loss_multiplier = 0.382
 else: 
     cut_loss_multiplier = 1.0
 
-# setting to dynamically adjust
+# setting to automatically adjust
 # trade size and stop loss base on
 # the current market volatility
+# trade, daily, weekly risks same
 auto_adjust_volatility = True
 
 # range multiplier optional setting
@@ -170,6 +174,7 @@ else:
     trade_range_multiplier = 1.0
 
 # risk limits to flatten positions
+# that's the core of the risk engine
 trade_risk_percentage = 0.010
 daily_risk_percentage = 0.080
 weekly_risk_percentage = 0.24
@@ -194,6 +199,7 @@ display_equity = False
 
 # show current symbol trend bias
 # based on EMAs on 5-min chart
+# the default selected timeframe
 display_trend_bias = True
 trend_bias_timeframes = [('1-min', mt5.TIMEFRAME_M1, 60),
                          ('5-min', mt5.TIMEFRAME_M5, 300),
@@ -240,22 +246,8 @@ selected_trade_symbol = 1
 # baseline watchlist for volatility handling
 watchlist_symbols_baseline = []
 for symbol in watchlist_symbols:
-    watchlist_symbols_baseline.append((symbol[0], \
-                                       symbol[1] * trade_range_multiplier, \
+    watchlist_symbols_baseline.append((symbol[0], symbol[1] * trade_range_multiplier, \
                                        symbol[2] / timeframe_multiplier / trade_range_multiplier))
-
-# define list to track peak profits for symbols
-trade_peak_profit = [0] * len(watchlist_symbols)
-
-# define lists to track trades P&L for symbols
-# for heuristics purpose of automated entries
-trade_position_open = [False] * len(watchlist_symbols)
-account_balance_history = [[] for _ in range(len(watchlist_symbols))]
-symbol_consecutive_losses = [0] * len(watchlist_symbols)
-symbol_snooze_time = [0] * len(watchlist_symbols)
-breakout_pre_trade_balance = [0] * len(watchlist_symbols)
-have_breakout_loss_recently = [False] * len(watchlist_symbols)
-signal_to_execute = '' # to avoid error on showing debug info
 
 # load selected trade symbol parameters
 default_trade_symbol = watchlist_symbols[selected_trade_symbol][0]
@@ -266,7 +258,20 @@ if micro_trading_enabled:
 elif light_trading_enabled:
     trade_size_constant /= 2
 
-# define major forex pairs for stop loss calculation
+# define list to track peak profits for symbols
+trade_peak_profit = [0] * len(watchlist_symbols)
+
+# define lists to track trades P&L for symbols
+# for heuristics purpose of automated entries
+# and other operational metrics and counters
+trade_position_open = [False] * len(watchlist_symbols)
+account_balance_history = [[] for _ in range(len(watchlist_symbols))]
+symbol_consecutive_losses = [0] * len(watchlist_symbols)
+symbol_snooze_time = [0] * len(watchlist_symbols)
+breakout_pre_trade_balance = [0] * len(watchlist_symbols)
+have_breakout_loss_recently = [False] * len(watchlist_symbols)
+
+# define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
 
 # various stops to limit loss and protect profit
@@ -284,7 +289,8 @@ breakeven_setting = 0.382
 # it suggests the trend isn't that strong
 # to switch to the trailing stop approach.
 # the percentage is at how much of target
-# after hitting before locking in profits.
+# after hitting it and easing back down
+# before locking profits closing trade
 # if 1.0 too easily triggered with 1 tick.
 profit_stop = False
 profit_stop_percentage = 0.618
@@ -299,9 +305,9 @@ protective_setting = [(1.0, 0.5),
                       (4.0, 0.25),
                       (6.5, 0.13)]
 
-# swing (or rogue) trading mode where no stops and
-# limits are imposed other than weekly risk limit
-# the trader has to do everything else manually
+# swing (or gangster) trading mode where no stops
+# no limits are imposed other than weekly risk limit
+# the rogue trader has to do everything else manually
 # - cut loss at very small risk doesn't make sense
 # - not being able to add doesn't make any sense
 # - limited by daily risk limit doesn't make sense
@@ -351,13 +357,16 @@ if swing_trading_mode:
     breakout_loss_cooldown_enabled = False
 
 # how often to check account status
-polling_period_in_sec = 0.125
+# and floating p&l plus positions
+polling_period_in_sec = 0.100
 
 # data file to store capital peaks
 risk_data_file = 'risk_engine.txt'
 
 # log intraday equity for viewing
 log_intraday_equity = True
+
+# show equity curve on startup
 display_equity_curve = False
 
 # obviously need to log to display
@@ -370,6 +379,7 @@ weekly_peak_balance = None
 last_printout_time = 0
 force_subloop_refresh = False
 force_refresh_msg = ''
+signal_to_execute = ''
 
 def flatten_all_positions(symbol=None):
     # uncomment return for development during trading
@@ -586,6 +596,9 @@ def ema_breakout_setup(symbol):
     # have to do the breakout loss cool down logic here so that
     # the ema rejection setup will be checked in the main loop
     # even if the trade signal is ignored at ema breakout setup
+    # disable the breakout loss cool down but keep breakeven stop
+    # this way will re-enter stopped out trades more aggressively
+
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
     and established_uptrend and emas_are_diverging and close_above_78ema:
         if False and breakout_loss_cooldown_enabled and \
@@ -665,7 +678,7 @@ def momentum_setup(symbol):
     # happens if there is open position at 10th count
 
     # no heuristics to throttle this trade setup
-    # because it is not common on any given day
+    # because it is not that common on any day
 
     global total_continuous_candles
     if total_continuous_candles[symbol] == momentum_setup_candles_threshold:
@@ -707,8 +720,12 @@ def sma_reversion_setup(symbol):
     # exceeding universe limits
 
     # use heuristics to avoid potential consecutive losses
-    # by grouping this setup with ema_breakout_setup() loss
-    # both setups sharp big moves attract the same traders
+    # by grouping this setup with ema_breakout_setup() loss,
+    # both setups big sharp moves attract the same traders.
+    # but this is disabled right now for ema_breakout_setup().
+    # rationale here is if lose money on the counter trade,
+    # don't go and commit more money into the second trade,
+    # because the market might be making a trending move.
     global have_breakout_loss_recently
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
@@ -902,7 +919,7 @@ def get_key_levels(df_clean):
     return trend_bias, latest_price, key_line
 
 def linear_regression_line(clusters):
-    # return best fit of a list of points
+    # return best fit point from a list of points
     best_value = 0
     lowest_error = float('inf')
     for n in range(len(clusters)):
@@ -941,7 +958,6 @@ def key_levels_setup(symbol):
 
     # return back the BUY or SELL signal only if not in snooze period
     # concept is similar to ema_rejection_setup() moving across ranges
-    # they share snoozing on consecutive losses (but not the flipping)
     if (time.monotonic() > symbol_snooze_time[selected_trade_symbol]):
         return key_levels_setup_signal
     else:
@@ -962,18 +978,21 @@ def read_remote_instruction(remote_url):
     global remote_enable_auto_trading, force_subloop_refresh, force_refresh_msg
     try:
         remote_instruction = ''
-        # assume Python3 is being used because Python 2 is so obsolete
+        # assume Python3 is being used because Python 2 is so obsolete now
         remote_instruction = urllib.request.urlopen(remote_url).read().decode()
+
         if 'RUN' in remote_instruction.upper():
             if not remote_enable_auto_trading:
                 remote_enable_auto_trading = True
                 force_subloop_refresh = True
                 force_refresh_msg = '\n[AUTO-TRADING ENABLED]'
+
         elif 'PAUSE' in remote_instruction.upper():
             if remote_enable_auto_trading:
                 remote_enable_auto_trading = False
                 force_subloop_refresh = True
                 force_refresh_msg = ''
+
     except:
         # don't block main process on any error
         # crashing the process could be worse off
@@ -1110,7 +1129,7 @@ try:
                 previous_emas_for_symbols[default_trade_symbol] = ema_data
             last_emas_checked_bucket = current_emas_bucket
             # update bollinger bands at the same time here
-            # which would be a close of timeframe candle
+            # which would be after close of timeframe candle
             update_bollinger_bands(default_trade_symbol, 13)
 
             # 5) check volatility to adjust trade size and stop loss accordingly
@@ -1136,7 +1155,7 @@ try:
                     very_quiet_markets = False
                     trade_range_multiplier = 1.0
 
-                # update various variables for trade size and stop loss points
+                # update variables for trade size and stop loss points
                 trade_size_constant = watchlist_symbols_baseline[selected_trade_symbol][1] \
                                     / trade_range_multiplier
                 default_stop_loss_pips = watchlist_symbols_baseline[selected_trade_symbol][2] \
@@ -1163,7 +1182,7 @@ try:
 
             # start off by doing a check on new trading day
             # to handle case of running engine overnight or
-            # it'll wrongly exceed session limit on new day
+            # it can wrongly exceed session limit on new day
             current_date = datetime.now(timezone.utc).strftime('%Y-%m-%d')
             if last_saved_date != current_date:
                 last_saved_date = current_date
@@ -1210,6 +1229,7 @@ try:
                 next_trade_size = 0
             elif available_risk_capital < trade_risk_capital:
                 next_trade_size = next_trade_size * available_risk_capital / trade_risk_capital
+            # USTEC minimum trade size is 0.1 so sending 0.X1 will be rejected
             if default_trade_symbol != 'USTEC':
                 next_trade_size = float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
             else:
@@ -1278,7 +1298,7 @@ try:
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
                     '\n' + 'Reversion loss:  ' + \
-                    str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
+                    str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
@@ -1292,7 +1312,6 @@ try:
                     # f'{previous_emas_for_symbols[default_trade_symbol]['ema13']:.2f}' + '\n' + \
                     # f'{previous_emas_for_symbols[default_trade_symbol]['ema44']:.2f}' + '\n' + \
                     # f'{previous_emas_for_symbols[default_trade_symbol]['ema78']:.2f}' + '\n'
-
             else:
                 trend_bias_text = '\n'
             if display_max_balance:
@@ -1347,7 +1366,6 @@ try:
                 if not risk_exceeded_printed:
                     risk_exceeded_printed = True
                     print('[WEEKLY RISK EXCEEDED]')
-
         elif (account.equity + capital_park_in_bank) < daily_risk_floor:
             flatten_all_positions()
             if not risk_exceeded_printed:
@@ -1407,7 +1425,7 @@ try:
             if last_entry_checked_bucket == -1:
                 last_entry_checked_bucket = current_entry_bucket
 
-            # the added condition at second line to solve race condition
+            # the added condition on second line to solve race condition
             # (need EMAs and Bollinger update first for signal and sizing)
             if current_entry_bucket != last_entry_checked_bucket and \
             current_entry_bucket <= last_emas_checked_bucket:
@@ -1421,7 +1439,7 @@ try:
 
                     # if no position when state has position means position closed
                     # thus collect P&L data for auto-trading heuristics input
-                    # mt5-mac package has history function but don't work
+                    # mt5-mac package has history function but doesn't work
                     if trade_position_open[selected_trade_symbol]:
                         trade_position_open[selected_trade_symbol] = False
                         account = mt5.account_info() # positions might cut from earlier call
@@ -1443,7 +1461,7 @@ try:
                             # reopening the same setup trades on a losing bias
                             # if reversion cannot work, breakout might not work?
                             # intention is to throttle potential losing streaks
-                            # try snoozing only for the sma_reversion_setup()
+                            # latest is snoozing only for sma_reversion_setup()
                             if latest_trade_for_symbols[default_trade_symbol] in \
                             ['sma_reversion_setup']:
                                 breakout_trade_pnl = account.balance - \
@@ -1517,6 +1535,7 @@ try:
                     # first, check mean reversion setup to avoid entering extremes
                     # signal_to_execute and entry_cut_loss_multiplier are defined
                     # independently for potential granular control of the setups
+                    # if no need for customisation can define at the top in future
                     trade_entry_signal = sma_reversion_setup(default_trade_symbol)
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
@@ -1563,7 +1582,8 @@ try:
                                     if trade_entry_signal != 'WAIT':
                                         latest_trade_for_symbols[default_trade_symbol] = \
                                             'key_levels_setup'
-                                        # setup seems positive bias, don't negate it
+                                        # setup seems positive bias, don't negate it and
+                                        # reverse signal like ema_rejection_setup()
                                         signal_to_execute = trade_entry_signal
                                         entry_cut_loss_multiplier = 1.0
 
@@ -1599,8 +1619,7 @@ try:
                                 if len(account_balance_history[selected_trade_symbol]) == 0:
                                     account_balance_history[selected_trade_symbol].\
                                         append(account.balance)
-                                # make initial baseline reference for these 2 setups
-                                # try snoozing only for sma_reversion_setup()
+                                # make initial baseline reference for sma_reversion_setup()
                                 if latest_trade_for_symbols[default_trade_symbol] in \
                                 ['sma_reversion_setup']:
                                     breakout_pre_trade_balance[selected_trade_symbol] = \
@@ -1632,9 +1651,11 @@ try:
                 if key_pressed == 'x':
                     flatten_all_positions()
                     print('[CLOSE ORDER SENT]')
+
                 elif key_pressed == 'n':
                     flatten_all_positions(default_trade_symbol)
                     print('[CLOSE ORDER SENT]')
+
                 elif key_pressed == 'j':
                     positions = mt5.positions_get(default_trade_symbol)
                     if positions is None or len(positions) == 0:
@@ -1668,6 +1689,7 @@ try:
                         open_new_trade(default_trade_symbol, trade_direction, lot_size, \
                             sl_pips=default_stop_loss_pips * cut_loss_multiplier)
                         print('[FLIP ORDER SENT]')
+
                 elif key_pressed == 'h':
                     positions = mt5.positions_get(default_trade_symbol)
                     if positions is None or len(positions) == 0:
@@ -1702,6 +1724,7 @@ try:
                         }
                         result = mt5.order_send(close_payload)
                     print('[UNWIND ORDER SENT]')
+
                 elif key_pressed == 'b':
                     positions = mt5.positions_get(default_trade_symbol)
                     if disable_adding_trades and not (positions is None or len(positions) == 0):
@@ -1719,6 +1742,7 @@ try:
                         open_new_trade(default_trade_symbol, 'BUY', lot_size, \
                             sl_pips=default_stop_loss_pips * cut_loss_multiplier)
                         print('[BUY ORDER SENT]')
+
                 elif key_pressed == 'm':
                     positions = mt5.positions_get(default_trade_symbol)
                     if disable_adding_trades and not (positions is None or len(positions) == 0):
@@ -1736,6 +1760,7 @@ try:
                         open_new_trade(default_trade_symbol, 'SELL', lot_size, \
                             sl_pips=default_stop_loss_pips * cut_loss_multiplier)
                         print('[SELL ORDER SENT]')
+
                 elif key_pressed.isdigit():
                     if len(watchlist_symbols) > int(key_pressed):
                         selected_trade_symbol = int(key_pressed)
@@ -1752,6 +1777,7 @@ try:
                         force_subloop_refresh = True
                     else:
                         print('[SYMBOL UNDEFINED]')
+
                 elif key_pressed == ',':
                     cut_loss_multiplier = 0.25
                     print('[25% CUTLOSS SET]')
@@ -1761,6 +1787,7 @@ try:
                 elif key_pressed == '/':
                     cut_loss_multiplier = 1.00
                     print('[100% CUTLOSS SET]')
+
                 elif key_pressed == 'k':
                     if protective_stop or profit_stop:
                         protective_stop = False
