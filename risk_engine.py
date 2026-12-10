@@ -1277,7 +1277,7 @@ try:
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
                     '\n' + 'Break/Rev loss:  ' + \
                     str(have_breakout_loss_recently[selected_trade_symbol]) + '\n' + \
-                    'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
+                    # 'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
