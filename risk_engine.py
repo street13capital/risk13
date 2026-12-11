@@ -1481,6 +1481,7 @@ try:
                             # if reversion cannot work, breakout might not work?
                             # intention is to throttle potential losing streaks
                             # latest is snoozing only for sma_reversion_setup()
+                            # to favour capturing more profits on a trending run
                             if latest_trade_for_symbols[default_trade_symbol] in \
                             ['sma_reversion_setup']:
                                 breakout_trade_pnl = account.balance - \
@@ -1517,11 +1518,11 @@ try:
                             else:
                                 account_balance_history[selected_trade_symbol] = []
 
-                            # apply snoozing for ema_rejection_setup() and key_levels_setup()
+                            # snoozing for ema_rejection_setup(). key_levels_setup() is disabled.
                             # there is no need to check from the list but future-proofing here
                             if auto_trade_snooze_enabled and \
                             latest_trade_for_symbols[default_trade_symbol] in \
-                            ['ema_rejection_setup', 'key_levels_setup']:
+                            ['ema_rejection_setup']:
                                 if closed_trade_pnl < 0:
                                     symbol_consecutive_losses[selected_trade_symbol] += 1
                                 else:
