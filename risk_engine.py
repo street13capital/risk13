@@ -74,14 +74,16 @@ auto_trade_heuristics_lookback = 1
 
 # flag to track if reverse trade signal
 # default True as market is mostly ranging
-auto_trade_reverse_signals = [True] * len(watchlist_symbols)
+# variable is defined later below
+# auto_trade_reverse_signals
 
 # snooze on consecutive threshold losses
 # because market is just taking money away
 # from the trade strateg(ies) at the moment
 auto_trade_snooze_enabled = True
 auto_trade_snooze_threshold = 3
-auto_trade_snooze_seed_delay = [1800] * len(watchlist_symbols)
+# variable defined later below
+# auto_trade_snooze_seed_delay
 
 # aggressive mode for ema_breakout_setup()
 # by ignoring the impact of larger 78ema
@@ -270,6 +272,8 @@ symbol_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
 have_breakout_loss_recently = [False] * len(watchlist_symbols)
+auto_trade_reverse_signals = [True] * len(watchlist_symbols)
+auto_trade_snooze_seed_delay = [1800] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
