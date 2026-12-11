@@ -1595,7 +1595,9 @@ try:
                                     else:
                                         signal_to_execute = trade_entry_signal
                                     entry_cut_loss_multiplier = 1.0
-                                else:
+                                elif False:
+                                    # this setup does not seem to have an edge, will need
+                                    # additional filters and conditions before enabling it
                                     # fifth, check horizontal key levels with key_levels_setup()
                                     # that setup detects price moving between key price levels
                                     trade_entry_signal = \
