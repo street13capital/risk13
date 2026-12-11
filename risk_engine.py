@@ -1098,9 +1098,9 @@ if display_equity_curve:
     )
 
 # initialise EMAs calculation engine before entering loop
-ema_engine = FastEMAEngine(default_trade_symbol,
+ema_engine = {default_trade_symbol: FastEMAEngine(default_trade_symbol,
     trend_bias_timeframes[selected_trade_timeframe][1],
-    tf_seconds=trend_bias_timeframes[selected_trade_timeframe][2])
+    tf_seconds=trend_bias_timeframes[selected_trade_timeframe][2])}
 last_emas_checked_bucket = -1
 
 # store previous EMAs to check if diverging or converging
@@ -1134,9 +1134,11 @@ try:
             if default_trade_symbol in previous_emas_for_symbols:
                 previous_emas_for_symbols[default_trade_symbol] = \
                     current_emas_for_symbols[default_trade_symbol]
-                current_emas_for_symbols[default_trade_symbol] = ema_engine.update()
+                current_emas_for_symbols[default_trade_symbol] = \
+                    ema_engine[default_trade_symbol].update()
             else:
-                current_emas_for_symbols[default_trade_symbol] = ema_engine.update()
+                current_emas_for_symbols[default_trade_symbol] = \
+                    ema_engine[default_trade_symbol].update()
                 previous_emas_for_symbols[default_trade_symbol] = \
                     current_emas_for_symbols[default_trade_symbol]
             last_emas_checked_bucket = current_emas_bucket
@@ -1682,7 +1684,7 @@ try:
                     elif block_countertrend_trades:
                         tick = mt5.symbol_info_tick(default_trade_symbol)
                         current_emas_for_symbols[default_trade_symbol] = \
-                            ema_engine.fast_live_only(tick.bid)
+                            ema_engine[default_trade_symbol].fast_live_only(tick.bid)
                         current_trend_bias = get_current_trend(default_trade_symbol)
                         if positions[0].type == mt5.POSITION_TYPE_BUY:
                             trade_direction = 'SELL'
@@ -1752,7 +1754,7 @@ try:
                     elif block_countertrend_trades:
                         tick = mt5.symbol_info_tick(default_trade_symbol)
                         current_emas_for_symbols[default_trade_symbol] = \
-                            ema_engine.fast_live_only(tick.bid)
+                            ema_engine[default_trade_symbol].fast_live_only(tick.bid)
                         if get_current_trend(default_trade_symbol) == 'BULLISH':
                             open_new_trade(default_trade_symbol, 'BUY', lot_size, \
                                 sl_pips=default_stop_loss_pips * cut_loss_multiplier)
@@ -1771,7 +1773,7 @@ try:
                     elif block_countertrend_trades:
                         tick = mt5.symbol_info_tick(default_trade_symbol)
                         current_emas_for_symbols[default_trade_symbol] = \
-                            ema_engine.fast_live_only(tick.bid)
+                            ema_engine[default_trade_symbol].fast_live_only(tick.bid)
                         if get_current_trend(default_trade_symbol) == 'BEARISH':
                             open_new_trade(default_trade_symbol, 'SELL', lot_size, \
                                 sl_pips=default_stop_loss_pips * cut_loss_multiplier)
@@ -1797,6 +1799,12 @@ try:
                         # is done in the subloop and needs to recalculate base on new symbol
                         force_refresh_msg = '\n[' + default_trade_symbol + ' SELECTED]'
                         force_subloop_refresh = True
+                        if default_trade_symbol not in ema_engine:
+                            ema_engine[default_trade_symbol] = \
+                                FastEMAEngine(default_trade_symbol, \
+                                trend_bias_timeframes[selected_trade_timeframe][1], \
+                                tf_seconds=trend_bias_timeframes[selected_trade_timeframe][2])
+                        last_emas_checked_bucket = -1
                     else:
                         print('[SYMBOL UNDEFINED]')
 
