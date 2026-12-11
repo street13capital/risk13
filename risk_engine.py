@@ -74,14 +74,14 @@ auto_trade_heuristics_lookback = 1
 
 # flag to track if reverse trade signal
 # default True as market is mostly ranging
-auto_trade_reverse_signals = True
+auto_trade_reverse_signals = [True] * len(watchlist_symbols)
 
 # snooze on consecutive threshold losses
 # because market is just taking money away
 # from the trade strateg(ies) at the moment
 auto_trade_snooze_enabled = True
 auto_trade_snooze_threshold = 3
-auto_trade_snooze_seed_delay = 1800
+auto_trade_snooze_seed_delay = [1800] * len(watchlist_symbols)
 
 # aggressive mode for ema_breakout_setup()
 # by ignoring the impact of larger 78ema
@@ -352,7 +352,7 @@ if swing_trading_mode:
     enable_auto_trade_place_trades = False
     auto_trade_heuristics_switch = False
     auto_trade_snooze_enabled = False
-    auto_trade_reverse_signals = False
+    auto_trade_reverse_signals = [False] * len(watchlist_symbols) 
     aggressive_expanding_universe = False
     breakout_loss_cooldown_enabled = False
 
@@ -1301,7 +1301,8 @@ try:
                     str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
-                    'Reverse signal:  ' + str(auto_trade_reverse_signals) + '\n' + \
+                    'Reverse signal:  ' + \
+                    str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     engine_remotely_disabled_text
                     # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
@@ -1492,7 +1493,8 @@ try:
                                 if consecutive_losses == auto_trade_heuristics_lookback:
                                     # reverse trade strategy and reset account balance history
                                     # need reset for symbol to restart counting consecutive losses
-                                    auto_trade_reverse_signals = not auto_trade_reverse_signals
+                                    auto_trade_reverse_signals[selected_trade_symbol] = \
+                                        not auto_trade_reverse_signals[selected_trade_symbol]
                                     account_balance_history[selected_trade_symbol] = []
                             else:
                                 account_balance_history[selected_trade_symbol] = []
@@ -1509,10 +1511,11 @@ try:
                                 if symbol_consecutive_losses[selected_trade_symbol] == \
                                 auto_trade_snooze_threshold:
                                     symbol_snooze_time[selected_trade_symbol] = \
-                                        time.monotonic() + auto_trade_snooze_seed_delay
+                                        time.monotonic() + \
+                                        auto_trade_snooze_seed_delay[selected_trade_symbol]
                                     # double snooze time on each new set of 3 straight losses
                                     # this is fluid and could be adjusted to some other factor
-                                    auto_trade_snooze_seed_delay *= 2 # apply to all symbols
+                                    auto_trade_snooze_seed_delay[selected_trade_symbol] *= 2
                                     symbol_consecutive_losses[selected_trade_symbol] = 0
 
                         # remove the impact of position closure for symbol on other symbols
@@ -1566,7 +1569,7 @@ try:
                                     latest_trade_for_symbols[default_trade_symbol] = \
                                         'ema_rejection_setup'
                                     # handle trading reverse signal when algo mismatches market
-                                    if auto_trade_reverse_signals:
+                                    if auto_trade_reverse_signals[selected_trade_symbol]:
                                         if trade_entry_signal == 'BUY':
                                             signal_to_execute = 'SELL'
                                         elif trade_entry_signal == 'SELL':
