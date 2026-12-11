@@ -461,6 +461,8 @@ def open_new_trade(symbol, direction, lot_size, comment='', sl_pips=None, tp_pip
 
 def get_current_trend(symbol):
     tick = mt5.symbol_info_tick(symbol)
+    ema_data = current_emas_for_symbols[symbol]
+
     if (tick.bid > ema_data['ema44'] > ema_data['ema78']) and (ema_data['slope78'] > 0):
         symbol_trend_bias = 'BULLISH'
     elif (tick.bid < ema_data['ema78'] < ema_data['ema44']) and (ema_data['slope78'] < 0):
@@ -481,6 +483,8 @@ def get_current_trend(symbol):
     return symbol_trend_bias
 
 def price_zone_change(symbol, boundary, direction, latest_candles):
+    ema_data = current_emas_for_symbols[symbol]
+
     if direction == 'ABOVE':
         if latest_candles[0].close < previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1].close > ema_data[boundary]:
@@ -573,6 +577,7 @@ def ema_breakout_setup(symbol):
     # - stars are lined up
 
     global have_breakout_loss_recently
+    ema_data = current_emas_for_symbols[symbol]
     emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
@@ -1095,6 +1100,7 @@ ema_engine = FastEMAEngine(default_trade_symbol,
 last_emas_checked_bucket = -1
 
 # store previous EMAs to check if diverging or converging
+current_emas_for_symbols = {}
 previous_emas_for_symbols = {}
 
 # store continous candlesticks count for momentum setup
@@ -1122,11 +1128,13 @@ try:
             trend_bias_timeframes[selected_trade_timeframe][2]
         if current_emas_bucket != last_emas_checked_bucket:
             if default_trade_symbol in previous_emas_for_symbols:
-                previous_emas_for_symbols[default_trade_symbol] = ema_data
-                ema_data = ema_engine.update()
+                previous_emas_for_symbols[default_trade_symbol] = \
+                    current_emas_for_symbols[default_trade_symbol]
+                current_emas_for_symbols[default_trade_symbol] = ema_engine.update()
             else:
-                ema_data = ema_engine.update()
-                previous_emas_for_symbols[default_trade_symbol] = ema_data
+                current_emas_for_symbols[default_trade_symbol] = ema_engine.update()
+                previous_emas_for_symbols[default_trade_symbol] = \
+                    current_emas_for_symbols[default_trade_symbol]
             last_emas_checked_bucket = current_emas_bucket
             # update bollinger bands at the same time here
             # which would be after close of timeframe candle
@@ -1305,10 +1313,14 @@ try:
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     engine_remotely_disabled_text
-                    # '3EMA:  '  + f'{ema_data['ema3']:.2f}' + '\n' + \
-                    # '13EMA: ' + f'{ema_data['ema13']:.2f}' + '\n' + \
-                    # '44EMA: ' + f'{ema_data['ema44']:.2f}' + '\n' + \
-                    # '78EMA: ' + f'{ema_data['ema78']:.2f}' + '\n' + \
+                    # '3EMA:  ' + \
+                    # f'{current_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
+                    # '13EMA: ' + \
+                    # f'{current_emas_for_symbols[default_trade_symbol]['ema13']:.2f}' + '\n' + \
+                    # '44EMA: ' + \
+                    # f'{current_emas_for_symbols[default_trade_symbol]['ema44']:.2f}' + '\n' + \
+                    # '78EMA: ' + \
+                    # f'{current_emas_for_symbols[default_trade_symbol]['ema78']:.2f}' + '\n' + \
                     # f'{previous_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
                     # f'{previous_emas_for_symbols[default_trade_symbol]['ema13']:.2f}' + '\n' + \
                     # f'{previous_emas_for_symbols[default_trade_symbol]['ema44']:.2f}' + '\n' + \
@@ -1665,7 +1677,8 @@ try:
                         print('[NOTHING TO FLIP]')
                     elif block_countertrend_trades:
                         tick = mt5.symbol_info_tick(default_trade_symbol)
-                        ema_data = ema_engine.fast_live_only(tick.bid)
+                        current_emas_for_symbols[default_trade_symbol] = \
+                            ema_engine.fast_live_only(tick.bid)
                         current_trend_bias = get_current_trend(default_trade_symbol)
                         if positions[0].type == mt5.POSITION_TYPE_BUY:
                             trade_direction = 'SELL'
@@ -1734,7 +1747,8 @@ try:
                         print('[NO ADDING TRADES]')
                     elif block_countertrend_trades:
                         tick = mt5.symbol_info_tick(default_trade_symbol)
-                        ema_data = ema_engine.fast_live_only(tick.bid)
+                        current_emas_for_symbols[default_trade_symbol] = \
+                            ema_engine.fast_live_only(tick.bid)
                         if get_current_trend(default_trade_symbol) == 'BULLISH':
                             open_new_trade(default_trade_symbol, 'BUY', lot_size, \
                                 sl_pips=default_stop_loss_pips * cut_loss_multiplier)
@@ -1752,7 +1766,8 @@ try:
                         print('[NO ADDING TRADES]')
                     elif block_countertrend_trades:
                         tick = mt5.symbol_info_tick(default_trade_symbol)
-                        ema_data = ema_engine.fast_live_only(tick.bid)
+                        current_emas_for_symbols[default_trade_symbol] = \
+                            ema_engine.fast_live_only(tick.bid)
                         if get_current_trend(default_trade_symbol) == 'BEARISH':
                             open_new_trade(default_trade_symbol, 'SELL', lot_size, \
                                 sl_pips=default_stop_loss_pips * cut_loss_multiplier)
