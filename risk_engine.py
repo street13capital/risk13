@@ -177,11 +177,6 @@ elif very_quiet_markets:
 else:
     trade_range_multiplier = 1.0
 
-# setting to optimise stop loss points
-# and trade risk base on bollinger range
-# which also affect breakeven and profit stops
-optimise_trade_volatility = True
-
 # risk limits to flatten positions
 # that's the core of the risk engine
 trade_risk_percentage = 0.010
@@ -274,7 +269,6 @@ trade_peak_profit = [0] * len(watchlist_symbols)
 # for heuristics purpose of automated entries
 # and other operational metrics and counters
 trade_position_open = [False] * len(watchlist_symbols)
-trade_volatility_multiplier = [1.0] * len(watchlist_symbols)
 account_balance_history = [[] for _ in range(len(watchlist_symbols))]
 symbol_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_snooze_time = [0] * len(watchlist_symbols)
@@ -1167,24 +1161,15 @@ try:
                     volatile_markets = True
                     very_quiet_markets = False
                     trade_range_multiplier = 2.0
-                    if optimise_trade_volatility:
-                        
                 elif current_price_range <= 0.5 * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     very_quiet_markets = True
                     volatile_markets = False
                     trade_range_multiplier = 0.5
-                    if optimise_trade_volatility:
-                        
                 else:
                     volatile_markets = False
                     very_quiet_markets = False
                     trade_range_multiplier = 1.0
-                    if optimise_trade_volatility:
-                        trade_volatility_multiplier[selected_trade_symbol] = \
-                        min(current_price_range, \
-                        watchlist_symbols_baseline[selected_trade_symbol][2]) / \
-                        watchlist_symbols_baseline[selected_trade_symbol][2]
 
                 # update variables for trade size and stop loss points
                 trade_size_constant = watchlist_symbols_baseline[selected_trade_symbol][1] \
@@ -1650,9 +1635,6 @@ try:
                             (account.equity > (2 * trade_risk_percentage * daily_peak_balance)) \
                             and (account.equity > account_autotrade_minimum_balance):
                                 lot_size = next_trade_size
-                                if optimise_trade_volatility:
-                                    current_price_range
-                                    trade_volatility_multiplier[selected_trade_symbol]
                                 open_new_trade(default_trade_symbol, signal_to_execute, \
                                     lot_size, sl_pips=default_stop_loss_pips * \
                                     cut_loss_multiplier * entry_cut_loss_multiplier)
