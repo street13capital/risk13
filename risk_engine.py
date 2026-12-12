@@ -1156,6 +1156,8 @@ try:
                     current_bollinger_for_symbols[default_trade_symbol]['lower']
 
                 # then make adjustments base on range setting now and price range
+                # price ranges are segmented to 0.5, 1.0, 2.0 but can be
+                # fine-tuned to 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5 later 
                 if current_price_range >= 2 * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     volatile_markets = True
