@@ -74,7 +74,8 @@ auto_trade_heuristics_lookback = 1
 
 # flag to track if reverse trade signal
 # default True as market is mostly ranging
-# variable is defined later below
+# variable is defined at later section
+# after watchlist_symbols defined
 # auto_trade_reverse_signals
 
 # snooze on consecutive threshold losses
@@ -82,7 +83,8 @@ auto_trade_heuristics_lookback = 1
 # from the trade strateg(ies) at the moment
 auto_trade_snooze_enabled = True
 auto_trade_snooze_threshold = 3
-# variable defined later below
+# variable is defined at later section
+# after watchlist_symbols defined
 # auto_trade_snooze_seed_delay
 
 # aggressive mode for ema_breakout_setup()
