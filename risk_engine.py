@@ -1,4 +1,4 @@
-e""RISK 13 INTRADAY RISK ENGINE FOR METATRADER 5 RUNNING ON MACOS"""
+"""RISK 13 INTRADAY RISK ENGINE FOR METATRADER 5 RUNNING ON MACOS"""
 # https://github.com/street13capital/risk13/blob/master/LICENSE
 # MIT License, Copyright 2026 苏昭鸣
 
@@ -1567,7 +1567,7 @@ try:
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
                         signal_to_execute = trade_entry_signal
-                        entry_cut_loss_multiplier = 1.0
+                        entry_cut_loss_multiplier = 0.5
                     else:
                         # second, check for momentum using momentum_setup() for signal
                         # that setup detects a strong directional trend to trade it
@@ -1615,7 +1615,7 @@ try:
                                         # setup seems positive bias, don't negate it and
                                         # reverse signal like ema_rejection_setup()
                                         signal_to_execute = trade_entry_signal
-                                        entry_cut_loss_multiplier = 1.0
+                                        entry_cut_loss_multiplier = 0.5
 
                     if trade_entry_signal != 'WAIT':
                         # avoid placing trades where exchanges and symbols are closed
