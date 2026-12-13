@@ -217,7 +217,7 @@ trend_bias_timeframes = [('1-min', mt5.TIMEFRAME_M1, 60),
 # at the moment not providing option to
 # switch timeframe while running to avoid
 # changing trading plan because of market.
-selected_trade_timeframe = 1
+selected_trade_timeframe = 0
 
 # multiplier to adjust stops and trade risk
 if selected_trade_timeframe == 0:
@@ -1156,14 +1156,14 @@ try:
                     current_bollinger_for_symbols[default_trade_symbol]['lower']
 
                 # then make adjustments base on range setting now and price range
-                # price ranges are segmented to 0.5, 1.0, 2.0 but can be
+                # price ranges are segmented to 0.5, 1.0, 2.0 now but can be
                 # fine-tuned to 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5 later 
-                if current_price_range >= 2 * \
+                if current_price_range >= 4 * timeframe_multiplier * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     volatile_markets = True
                     very_quiet_markets = False
                     trade_range_multiplier = 2.0
-                elif current_price_range <= 0.5 * \
+                elif current_price_range <= 1.0 * timeframe_multiplier * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     very_quiet_markets = True
                     volatile_markets = False
@@ -1562,7 +1562,8 @@ try:
                     # signal_to_execute and entry_cut_loss_multiplier are defined
                     # independently for potential granular control of the setups
                     # if no need for customisation can define at the top in future
-                    trade_entry_signal = sma_reversion_setup(default_trade_symbol)
+                    # trade_entry_signal = sma_reversion_setup(default_trade_symbol)
+                    trade_entry_signal = 'WAIT' # setup expectancy is bad, disable it
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
                         signal_to_execute = trade_entry_signal
@@ -1574,7 +1575,7 @@ try:
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
                             signal_to_execute = trade_entry_signal
-                            entry_cut_loss_multiplier = 1.0
+                            entry_cut_loss_multiplier = 0.5
                         else:
                             # third, check the smaller period ema_breakout_setup() for signal
                             # that setup detects mid trend continuation post ema_rejection_setup()
@@ -1583,7 +1584,7 @@ try:
                                 latest_trade_for_symbols[default_trade_symbol] = \
                                     'ema_breakout_setup'
                                 signal_to_execute = trade_entry_signal
-                                entry_cut_loss_multiplier = 1.0
+                                entry_cut_loss_multiplier = 0.5
                             else:
                                 # fourth, check bigger period ema_rejection_setup() for signal
                                 # that setup detects the start of a new trend or continuation
@@ -1597,9 +1598,10 @@ try:
                                             signal_to_execute = 'SELL'
                                         elif trade_entry_signal == 'SELL':
                                             signal_to_execute = 'BUY'
+                                        entry_cut_loss_multiplier = 0.5
                                     else:
                                         signal_to_execute = trade_entry_signal
-                                    entry_cut_loss_multiplier = 1.0
+                                        entry_cut_loss_multiplier = 0.5
                                 elif False:
                                     # this setup does not seem to have an edge, will need
                                     # additional filters and conditions before enabling it
