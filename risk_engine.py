@@ -1,4 +1,4 @@
-"""RISK 13 INTRADAY RISK ENGINE FOR METATRADER 5 RUNNING ON MACOS"""
+e""RISK 13 INTRADAY RISK ENGINE FOR METATRADER 5 RUNNING ON MACOS"""
 # https://github.com/street13capital/risk13/blob/master/LICENSE
 # MIT License, Copyright 2026 苏昭鸣
 
@@ -46,7 +46,7 @@ total_trading_sessions = 5
 # this allows risk engine to be run and controlled remotely
 # provide instruction RUN = run, PAUSE = pause (no STOP)
 # set this flag to enable or disable remote control
-enable_remote_instruction = False
+enable_remote_instruction = True
 
 # set this URL to a webpage you control and can edit
 # for example a GitHub gist using this URL format
@@ -217,7 +217,7 @@ trend_bias_timeframes = [('1-min', mt5.TIMEFRAME_M1, 60),
 # at the moment not providing option to
 # switch timeframe while running to avoid
 # changing trading plan because of market.
-selected_trade_timeframe = 0
+selected_trade_timeframe = 1
 
 # multiplier to adjust stops and trade risk
 if selected_trade_timeframe == 0:
