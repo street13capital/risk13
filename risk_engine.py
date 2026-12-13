@@ -68,14 +68,14 @@ enable_auto_trade_place_trades = True
 # including heuristics to flip strategy
 # when there are consecutive trade losses
 # defined by heuristics lookback number
-# these are for the ema_rejection_setup()
+# these are for ema_rejection_setup()
 auto_trade_heuristics_switch = True
 auto_trade_heuristics_lookback = 1
 
 # flag to track if reverse trade signal
 # default True as market is mostly ranging
 # variable is defined at later section
-# after watchlist_symbols defined
+# after watchlist_symbols is defined
 # auto_trade_reverse_signals
 
 # snooze on consecutive threshold losses
@@ -84,7 +84,7 @@ auto_trade_heuristics_lookback = 1
 auto_trade_snooze_enabled = True
 auto_trade_snooze_threshold = 3
 # variable is defined at later section
-# after watchlist_symbols defined
+# after watchlist_symbols is defined
 # auto_trade_snooze_seed_delay
 
 # aggressive mode for ema_breakout_setup()
@@ -93,20 +93,20 @@ auto_trade_snooze_threshold = 3
 # where it's not yet aligned to other emas
 aggressive_expanding_universe = True
 
-# filtering for sma_reversion_setup()
-# and possibly ema_breakout_setup()
-# if have a loss skip next trade
-# chance of failure maybe higher than baseline
-# both setups sharp moves attract same traders
-breakout_loss_cooldown_enabled = True
-
 # setting to allow open and close of the
 # same candle as a change in price zone
 # instead of just previous candle close
 # and current candle close as the signal
 flexible_price_zone_change = True
 
-# threshold to trigger momentum signal
+# filtering for sma_reversion_setup()
+# and possibly ema_breakout_setup()
+# if there is a loss skip the next trade
+# chance of failure may be higher than baseline
+# both setups sharp moves attract same traders
+breakout_loss_cooldown_enabled = True
+
+# threshold to trigger momentum setup signal
 momentum_setup_candles_threshold = 10
 
 # set some min acct amount for auto trade
@@ -120,8 +120,8 @@ if enable_auto_trade_place_trades:
     enable_auto_trade_entry_testing = True
     distributed_daily_risk = True
 
-# parameter to check at each timeframe
-# eg 1-min, not at every sub-second loop
+# parameter to check at each timeframe candle
+# eg 1-min, not every sub-second loop
 last_entry_checked_bucket = -1
 
 # enable keys to long, short, close trades
@@ -151,7 +151,7 @@ disable_adding_trades = True
 # cut at fraction of trade risk instead
 # as price hit -0.382R before +0.382R
 # so it might mean the bias is wrong
-# normally that exits prematurely
+# normally this exits prematurely
 # so it's not a good idea to use
 enable_tight_cut_loss = False
 if enable_tight_cut_loss:
@@ -234,6 +234,7 @@ trade_risk_percentage *= timeframe_multiplier
 # - points are adjusted for timeframe
 # - for eg below is 45, 250, 125 points
 # - pip for forex pairs, points for others
+# - points baselined for 30-min timeframe
 watchlist_symbols = [('EURUSD', 0.000222 / trade_range_multiplier, 
                                 4.5 * timeframe_multiplier * trade_range_multiplier),
                      ('BTCUSD', 0.000040 / trade_range_multiplier,
@@ -607,7 +608,7 @@ def ema_breakout_setup(symbol):
     # have to do the breakout loss cool down logic here so that
     # the ema rejection setup will be checked in the main loop
     # even if the trade signal is ignored at ema breakout setup
-    # disable the breakout loss cool down but keep breakeven stop
+    # update - disable breakout loss cool down keep breakeven stop
     # this way will re-enter stopped out trades more aggressively
 
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
@@ -1078,6 +1079,7 @@ if os.path.exists(risk_data_file):
         weekly_peak_balance = float(saved_weekly_balance)
         capital_park_in_bank = float(saved_capital_in_bank)
         if last_saved_date == current_date:
+            # load daily peak balance from data file
             daily_peak_balance = float(last_saved_balance)
         else:
             # refresh daily peak balance on new day
@@ -1145,7 +1147,7 @@ try:
                     current_emas_for_symbols[default_trade_symbol]
             last_emas_checked_bucket = current_emas_bucket
             # update bollinger bands at the same time here
-            # which would be after close of timeframe candle
+            # this would be after close of timeframe candle
             update_bollinger_bands(default_trade_symbol, 13)
 
             # 5) check volatility to adjust trade size and stop loss accordingly
@@ -1228,7 +1230,7 @@ try:
                 elapsed_trading_hours = (60 * current_time.hour + current_time.minute - \
                                         60 * trading_start_hour - trading_start_minute) / 60
                 if elapsed_trading_hours < 0:
-                    elapsed_trading_hours = 0 # handle session starting earlier
+                    elapsed_trading_hours = 0 # handle case where session starting earlier
                 limit_percentage = (elapsed_trading_hours + trading_hours_per_session) \
                                    // trading_hours_per_session / total_trading_sessions
                 limit_percentage = min(limit_percentage, 1.0) # handle session ending later
@@ -1315,14 +1317,15 @@ try:
                     replace('EMA ', '').replace('SMA ', '') + \
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
-                    '\n' + 'Reversion loss:  ' + \
-                    str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
+                    '\n' +
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Reverse signal:  ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     engine_remotely_disabled_text
+                    # '\n' + 'Break/Rev loss:  ' + \
+                    # str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     # '3EMA:  ' + \
                     # f'{current_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + \
@@ -1522,7 +1525,7 @@ try:
                             else:
                                 account_balance_history[selected_trade_symbol] = []
 
-                            # snoozing for ema_rejection_setup(). key_levels_setup() is disabled.
+                            # snoozing for ema_rejection_setup(), key_levels_setup() is disabled.
                             # there is no need to check from the list but future-proofing here
                             if auto_trade_snooze_enabled and \
                             latest_trade_for_symbols[default_trade_symbol] in \
