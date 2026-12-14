@@ -1,6 +1,12 @@
 from collections import deque
 import numpy as np
-import mt5_mac as mt5
+import platform
+
+# use correct MT5 package for OS
+if platform.system() == 'Darwin':
+    import mt5_mac as mt5
+else:
+    import MetaTrader5 as mt5
 
 class FastEMAEngine:
     def __init__(self, symbol: str, timeframe, tf_seconds: int, lookback: int = 999):

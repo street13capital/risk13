@@ -2,6 +2,7 @@
 # https://github.com/street13capital/risk13/blob/master/LICENSE
 # MIT License, Copyright 2026 苏昭鸣
 
+import platform
 import os
 import csv
 import math
@@ -12,7 +13,6 @@ import time
 import sys
 import subprocess
 import keyring
-import mt5_mac as mt5
 import pandas as pd
 import numpy as np
 import urllib.request
@@ -21,6 +21,15 @@ import tty
 import termios
 import select
 import atexit
+
+# use correct MT5 package for OS
+if platform.system() == 'Darwin':
+    import mt5_mac as mt5
+elif platform.system() == 'Windows':
+    import MetaTrader5 as mt5
+else:
+    print('Unknown OS detected - ' + platform.system())
+    quit()
 
 # parameters for intraday risk engine
 
@@ -399,7 +408,12 @@ def flatten_all_positions(symbol=None):
     # print('[FLATTENING POSITIONS]')
     # return
 
-    positions = mt5.positions_get(symbol)
+    if symbol == None:
+        # explicit call for metatrader5 package
+        # sending None will return no result
+        positions = mt5.positions_get()
+    else:
+        positions = mt5.positions_get(symbol=symbol)
     if positions is None or len(positions) == 0:
         return
 
@@ -1015,16 +1029,21 @@ def read_remote_instruction(remote_url):
         # crashing the process could be worse off
         pass
 
-# 1) connect to local MT5 instance running on macOS.
-# using python keyring to securely store credentials,
-# then continue with other initialisation prepwork.
-# terminal path override is needed to work vs the default using \\
-windows_terminal_path = 'C:/Program Files/MetaTrader 5/terminal64.exe'
-mt5.initialize(path=windows_terminal_path)
-mt5_login = int(keyring.get_password('MT5_Account', 'login'))
-mt5_password = keyring.get_password('MT5_Account', 'password')
-mt5_server = keyring.get_password('MT5_Account', 'server')
-mt5.login(mt5_login, mt5_password, mt5_server)
+if platform.system() == 'Darwin'
+    # 1) connect to local MT5 instance running on macOS.
+    # using python keyring to securely store credentials,
+    # then continue with other initialisation prepwork.
+    # terminal path override is needed to work vs the default using \\
+    windows_terminal_path = 'C:/Program Files/MetaTrader 5/terminal64.exe'
+    mt5.initialize(path=windows_terminal_path)
+    mt5_login = int(keyring.get_password('MT5_Account', 'login'))
+    mt5_password = keyring.get_password('MT5_Account', 'password')
+    mt5_server = keyring.get_password('MT5_Account', 'server')
+    mt5.login(mt5_login, mt5_password, mt5_server)
+else:
+    # Windows MT5 package straightforward to initialize
+    # OS check is done during import no need check again
+    mt5.initialize()
 
 # initial clear screen before printing figures
 # and reduce terminal window size if enabled
@@ -1055,13 +1074,15 @@ old_terminal_settings = termios.tcgetattr(stdin_fd)
 atexit.register(restore_terminal)
 tty.setcbreak(stdin_fd)
 
-# below start command to not let laptop sleep
-# but allow display dim while still running
-subprocess.Popen(
-    ['caffeinate', '-i', '-w', str(os.getpid())],
-    stdout=subprocess.DEVNULL,
-    stderr=subprocess.DEVNULL
-)
+if platform.system() == 'Darwin':
+    # below start command to not let laptop sleep
+    # but allow display dim while still running
+    # for Windows VPS it default does not sleep
+    subprocess.Popen(
+        ['caffeinate', '-i', '-w', str(os.getpid())],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL
+    )
 
 # calculate trading hours in defined trading window
 trading_start_hour = int(trading_start_utc_time[:2])
@@ -1385,7 +1406,7 @@ try:
         # then flatten all open positions to force close
         # this effectively acts as stop loss at trade limit
         for trade_symbol in watchlist_symbols:
-            positions = mt5.positions_get(trade_symbol[0])
+            positions = mt5.positions_get(symbol=trade_symbol[0])
             if positions is None or len(positions) == 0:
                 pass
             else:
@@ -1417,7 +1438,7 @@ try:
         # 10) breakeven and protective stops to limit loss and protect profit
         trade_risk_amount = trade_risk_percentage * daily_peak_balance
         for index, trade_symbol in enumerate(watchlist_symbols): 
-            positions = mt5.positions_get(trade_symbol[0])
+            positions = mt5.positions_get(symbol=trade_symbol[0])
             if positions is None or len(positions) == 0:
                 trade_peak_profit[index] = 0
             elif remote_enable_auto_trading:
@@ -1474,7 +1495,7 @@ try:
                 # counting for momentum candles before if block because
                 # the counting should continue even with open position
                 momentum_count(default_trade_symbol)
-                positions = mt5.positions_get(default_trade_symbol)
+                positions = mt5.positions_get(symbol=default_trade_symbol)
                 if (positions is None or len(positions) == 0) and remote_enable_auto_trading:
 
                     # if no position when state has position means position closed
@@ -1704,7 +1725,7 @@ try:
                     print('[CLOSE ORDER SENT]')
 
                 elif key_pressed == 'j':
-                    positions = mt5.positions_get(default_trade_symbol)
+                    positions = mt5.positions_get(symbol=default_trade_symbol)
                     if positions is None or len(positions) == 0:
                         print('[NOTHING TO FLIP]')
                     elif block_countertrend_trades:
@@ -1739,7 +1760,7 @@ try:
                         print('[FLIP ORDER SENT]')
 
                 elif key_pressed == 'h':
-                    positions = mt5.positions_get(default_trade_symbol)
+                    positions = mt5.positions_get(symbol=default_trade_symbol)
                     if positions is None or len(positions) == 0:
                         pass
                     else:
@@ -1774,7 +1795,7 @@ try:
                     print('[UNWIND ORDER SENT]')
 
                 elif key_pressed == 'b':
-                    positions = mt5.positions_get(default_trade_symbol)
+                    positions = mt5.positions_get(symbol=default_trade_symbol)
                     if disable_adding_trades and not (positions is None or len(positions) == 0):
                         print('[NO ADDING TRADES]')
                     elif block_countertrend_trades:
@@ -1793,7 +1814,7 @@ try:
                         print('[BUY ORDER SENT]')
 
                 elif key_pressed == 'm':
-                    positions = mt5.positions_get(default_trade_symbol)
+                    positions = mt5.positions_get(symbol=default_trade_symbol)
                     if disable_adding_trades and not (positions is None or len(positions) == 0):
                         print('[NO ADDING TRADES]')
                     elif block_countertrend_trades:
