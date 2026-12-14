@@ -512,21 +512,21 @@ def price_zone_change(symbol, boundary, direction, latest_candles):
     ema_data = current_emas_for_symbols[symbol]
 
     if direction == 'ABOVE':
-        if latest_candles[0].close < previous_emas_for_symbols[symbol][boundary] \
-        and latest_candles[1].close > ema_data[boundary]:
+        if latest_candles[0][4] < previous_emas_for_symbols[symbol][boundary] \
+        and latest_candles[1][4] > ema_data[boundary]:
             return True
-        elif flexible_price_zone_change and latest_candles[1].open < ema_data[boundary] \
-        and latest_candles[1].close > ema_data[boundary]:
+        elif flexible_price_zone_change and latest_candles[1][1] < ema_data[boundary] \
+        and latest_candles[1][4] > ema_data[boundary]:
             return True
         else:
             return False
 
     elif direction == 'BELOW':
-        if latest_candles[0].close > previous_emas_for_symbols[symbol][boundary] \
-        and latest_candles[1].close < ema_data[boundary]:
+        if latest_candles[0][4] > previous_emas_for_symbols[symbol][boundary] \
+        and latest_candles[1][4] < ema_data[boundary]:
             return True
-        elif flexible_price_zone_change and latest_candles[1].open > ema_data[boundary] \
-        and latest_candles[1].close < ema_data[boundary]:
+        elif flexible_price_zone_change and latest_candles[1][1] > ema_data[boundary] \
+        and latest_candles[1][4] < ema_data[boundary]:
             return True
         else:
             return False
@@ -612,8 +612,8 @@ def ema_breakout_setup(symbol):
         if latest_candles[0][0] > latest_candles[-1][0]:
             latest_candles = latest_candles[::-1]
 
-    close_above_78ema = (latest_candles[1].close > ema_data['ema78'])
-    close_below_78ema = (latest_candles[1].close < ema_data['ema78'])
+    close_above_78ema = (latest_candles[1][4] > ema_data['ema78'])
+    close_below_78ema = (latest_candles[1][4] < ema_data['ema78'])
 
     if aggressive_expanding_universe:
         established_uptrend = ema_data['ema3'] > ema_data['ema13'] > ema_data['ema44']
@@ -669,31 +669,31 @@ def momentum_count(symbol):
 
     # first handle the case of fresh count
     if total_continuous_candles[symbol] == 0:
-        if latest_candles[1].close > latest_candles[0].close:
+        if latest_candles[1][4] > latest_candles[0][4]:
             total_continuous_candles[symbol] = 1
-        elif latest_candles[1].close < latest_candles[0].close:
+        elif latest_candles[1][4] < latest_candles[0][4]:
             total_continuous_candles[symbol] = -1
 
     # then handle the uptrending scenario
     elif total_continuous_candles[symbol] > 0:
-        if latest_candles[1].close >= latest_candles[0].close:
+        if latest_candles[1][4] >= latest_candles[0][4]:
             total_continuous_candles[symbol] += 1
-        elif latest_candles[1].close >= latest_candles[0].open:
+        elif latest_candles[1][4] >= latest_candles[0][1]:
             total_continuous_candles[symbol] += 1
         else:
-            if (latest_candles[0].close - latest_candles[0].open) >= 0:
+            if (latest_candles[0][4] - latest_candles[0][1]) >= 0:
                 total_continuous_candles[symbol] = -1
             else:
                 total_continuous_candles[symbol] = -2
 
     # then handle the downtrending scenario
     elif total_continuous_candles[symbol] < 0:
-        if latest_candles[1].close <= latest_candles[0].close:
+        if latest_candles[1][4] <= latest_candles[0][4]:
             total_continuous_candles[symbol] -= 1
-        elif latest_candles[1].close <= latest_candles[0].open:
+        elif latest_candles[1][4] <= latest_candles[0][1]:
             total_continuous_candles[symbol] -= 1
         else:
-            if (latest_candles[0].close - latest_candles[0].open) <= 0:
+            if (latest_candles[0][4] - latest_candles[0][1]) <= 0:
                 total_continuous_candles[symbol] = 1
             else:
                 total_continuous_candles[symbol] = 2
@@ -765,16 +765,16 @@ def sma_reversion_setup(symbol):
         if latest_candles[0][0] > latest_candles[-1][0]:
             latest_candles = latest_candles[::-1]
 
-    if latest_candles[0].close < previous_bollinger_for_symbols[symbol]['upper'] and \
-    latest_candles[1].close > current_bollinger_for_symbols[symbol]['upper']:
+    if latest_candles[0][4] < previous_bollinger_for_symbols[symbol]['upper'] and \
+    latest_candles[1][4] > current_bollinger_for_symbols[symbol]['upper']:
         if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
         else:
             return 'SELL'
 
-    elif latest_candles[0].close > previous_bollinger_for_symbols[symbol]['lower'] and \
-    latest_candles[1].close < current_bollinger_for_symbols[symbol]['lower']:
+    elif latest_candles[0][4] > previous_bollinger_for_symbols[symbol]['lower'] and \
+    latest_candles[1][4] < current_bollinger_for_symbols[symbol]['lower']:
         if breakout_loss_cooldown_enabled and have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
@@ -980,9 +980,9 @@ def key_levels_setup(symbol):
         if latest_candles[0][0] > latest_candles[-1][0]:
             latest_candles = latest_candles[::-1]
 
-    if latest_candles[0].close < key_line and latest_candles[1].close > key_line:
+    if latest_candles[0][4] < key_line and latest_candles[1][4] > key_line:
         key_levels_setup_signal = 'BUY'
-    elif latest_candles[0].close > key_line and latest_candles[1].close < key_line:
+    elif latest_candles[0][4] > key_line and latest_candles[1][4] < key_line:
         key_levels_setup_signal = 'SELL'
     else:
         return 'WAIT'
