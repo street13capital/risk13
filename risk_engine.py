@@ -12,19 +12,19 @@ from indicators import FastEMAEngine
 import time
 import sys
 import subprocess
-import keyring
 import pandas as pd
 import numpy as np
 import urllib.request
 from threading import Thread
-import tty
-import termios
 import select
-import atexit
 
 # use correct MT5 package for OS
 if platform.system() == 'Darwin':
     import mt5_mac as mt5
+    import keyring
+    import termios
+    import atexit
+    import tty
 elif platform.system() == 'Windows':
     import MetaTrader5 as mt5
 else:
@@ -1029,7 +1029,7 @@ def read_remote_instruction(remote_url):
         # crashing the process could be worse off
         pass
 
-if platform.system() == 'Darwin'
+if platform.system() == 'Darwin':
     # 1) connect to local MT5 instance running on macOS.
     # using python keyring to securely store credentials,
     # then continue with other initialisation prepwork.
@@ -1067,12 +1067,13 @@ if resize_terminal_window:
 
 # below accept key inputs without enter
 # and restore original setting on exit
-def restore_terminal():
-    termios.tcsetattr(stdin_fd, termios.TCSADRAIN, old_terminal_settings)
-stdin_fd = sys.stdin.fileno()
-old_terminal_settings = termios.tcgetattr(stdin_fd)
-atexit.register(restore_terminal)
-tty.setcbreak(stdin_fd)
+if platform.system() == 'Darwin':
+    def restore_terminal():
+        termios.tcsetattr(stdin_fd, termios.TCSADRAIN, old_terminal_settings)
+    stdin_fd = sys.stdin.fileno()
+    old_terminal_settings = termios.tcgetattr(stdin_fd)
+    atexit.register(restore_terminal)
+    tty.setcbreak(stdin_fd)
 
 if platform.system() == 'Darwin':
     # below start command to not let laptop sleep
