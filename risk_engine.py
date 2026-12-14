@@ -1075,7 +1075,6 @@ if platform.system() == 'Darwin':
     atexit.register(restore_terminal)
     tty.setcbreak(stdin_fd)
 
-if platform.system() == 'Darwin':
     # below start command to not let laptop sleep
     # but allow display dim while still running
     # for Windows VPS it default does not sleep
@@ -1084,6 +1083,9 @@ if platform.system() == 'Darwin':
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
     )
+else:
+    # disable key inputs for Windows
+    enable_keys_to_trade = False
 
 # calculate trading hours in defined trading window
 trading_start_hour = int(trading_start_utc_time[:2])
