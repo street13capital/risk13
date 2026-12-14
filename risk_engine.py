@@ -1084,7 +1084,8 @@ if platform.system() == 'Darwin':
         stderr=subprocess.DEVNULL
     )
 else:
-    # disable key inputs for Windows
+    # disable key inputs for Windows as it is different
+    # for the implementation to read keys without Enter
     enable_keys_to_trade = False
 
 # calculate trading hours in defined trading window
