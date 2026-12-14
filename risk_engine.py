@@ -171,9 +171,9 @@ auto_adjust_volatility = True
 volatile_markets = False
 very_quiet_markets = False
 if volatile_markets:
-    trade_range_multiplier = 2.0
+    trade_range_multiplier = 1.5
 elif very_quiet_markets:
-    trade_range_multiplier = 0.5
+    trade_range_multiplier = 0.75
 else:
     trade_range_multiplier = 1.0
 
@@ -287,8 +287,11 @@ FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDU
 # exit breakeven to avoid cut at normal cutloss.
 # it could be price moved but not working out
 # so the entry signal might be invalidated.
+# breakeven cutout below breakeven to give
+# some buffer instead of premature exit
 breakeven_stop = True
 breakeven_setting = 0.382
+breakeven_cutout = -0.382
 
 # profit stops at pre-defined thresholds.
 # rationale is if price moved by an amount
@@ -307,10 +310,12 @@ profit_setting = [0.618, 0.786]
 # price retraces 0.5R from the peak profit.
 # similarly for +4.0R, +6.5R to lock profits,
 # trailing even tighter with 0.25R and 0.13R.
+# adding a new one at +0.618R with 1.0R trail.
 protective_stop = True
-protective_setting = [(1.0, 0.5),
-                      (4.0, 0.25),
-                      (6.5, 0.13)]
+protective_setting = [(0.618, 1.0),
+                      (1.000, 0.5),
+                      (4.000, 0.25),
+                      (6.500, 0.13)]
 
 # swing (or gangster) trading mode where no stops
 # no limits are imposed other than weekly risk limit
@@ -1158,18 +1163,18 @@ try:
                     current_bollinger_for_symbols[default_trade_symbol]['lower']
 
                 # then make adjustments base on range setting now and price range
-                # price ranges are segmented to 0.5, 1.0, 2.0 now but can be
-                # fine-tuned to 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5 later 
+                # price ranges are segmented to 0.75, 1.0, 1.5 now but
+                # can be fine-tuned to 0.5, 0.75, 1.0, 1.5, 2.0 later
                 if current_price_range >= 4 * timeframe_multiplier * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     volatile_markets = True
                     very_quiet_markets = False
-                    trade_range_multiplier = 2.0
+                    trade_range_multiplier = 1.5
                 elif current_price_range <= 1.0 * timeframe_multiplier * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     very_quiet_markets = True
                     volatile_markets = False
-                    trade_range_multiplier = 0.5
+                    trade_range_multiplier = 0.75
                 else:
                     volatile_markets = False
                     very_quiet_markets = False
@@ -1184,6 +1189,14 @@ try:
                     trade_size_constant /= 10
                 elif light_trading_enabled:
                     trade_size_constant /= 2
+
+                # update the next trade size base on new trade size constant
+                next_trade_size = trade_size_constant * (account.equity + capital_park_in_bank)
+                # USTEC minimum trade size is 0.1 so sending 0.X1 will be rejected
+                if default_trade_symbol != 'USTEC':
+                    next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
+                else:       
+                    next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.1')))
 
         # 6) only print periodically to reduce cpu usage
         # if enabled, log intraday equity periodically
@@ -1317,7 +1330,7 @@ try:
                     replace('EMA ', '').replace('SMA ', '') + \
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
-                    '\n' +
+                    '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Reverse signal:  ' + \
@@ -1416,7 +1429,8 @@ try:
                     trade_peak_profit[index] = symbol_total_profit
                 positions_already_flattened = False
 
-                if breakeven_stop and (symbol_total_profit <= 0) and \
+                if breakeven_stop and \
+                (symbol_total_profit <= breakeven_cutout * trade_risk_amount) and \
                 (trade_peak_profit[index] >= (breakeven_setting * trade_risk_amount)):
                     flatten_all_positions(trade_symbol[0])
                     positions_already_flattened = True
@@ -1570,7 +1584,7 @@ try:
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
                         signal_to_execute = trade_entry_signal
-                        entry_cut_loss_multiplier = 0.5
+                        entry_cut_loss_multiplier = 1.0
                     else:
                         # second, check for momentum using momentum_setup() for signal
                         # that setup detects a strong directional trend to trade it
@@ -1578,7 +1592,7 @@ try:
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
                             signal_to_execute = trade_entry_signal
-                            entry_cut_loss_multiplier = 0.5
+                            entry_cut_loss_multiplier = 1.0
                         else:
                             # third, check the smaller period ema_breakout_setup() for signal
                             # that setup detects mid trend continuation post ema_rejection_setup()
@@ -1587,7 +1601,7 @@ try:
                                 latest_trade_for_symbols[default_trade_symbol] = \
                                     'ema_breakout_setup'
                                 signal_to_execute = trade_entry_signal
-                                entry_cut_loss_multiplier = 0.5
+                                entry_cut_loss_multiplier = 1.0
                             else:
                                 # fourth, check bigger period ema_rejection_setup() for signal
                                 # that setup detects the start of a new trend or continuation
@@ -1601,10 +1615,10 @@ try:
                                             signal_to_execute = 'SELL'
                                         elif trade_entry_signal == 'SELL':
                                             signal_to_execute = 'BUY'
-                                        entry_cut_loss_multiplier = 0.5
+                                        entry_cut_loss_multiplier = 1.0
                                     else:
                                         signal_to_execute = trade_entry_signal
-                                        entry_cut_loss_multiplier = 0.5
+                                        entry_cut_loss_multiplier = 1.0
                                 elif False:
                                     # this setup does not seem to have an edge, will need
                                     # additional filters and conditions before enabling it
@@ -1618,7 +1632,7 @@ try:
                                         # setup seems positive bias, don't negate it and
                                         # reverse signal like ema_rejection_setup()
                                         signal_to_execute = trade_entry_signal
-                                        entry_cut_loss_multiplier = 0.5
+                                        entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
                         # avoid placing trades where exchanges and symbols are closed
