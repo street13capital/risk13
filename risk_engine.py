@@ -16,12 +16,12 @@ import pandas as pd
 import numpy as np
 import urllib.request
 from threading import Thread
-import select
 
 # use correct MT5 package for OS
 if platform.system() == 'Darwin':
     import mt5_mac as mt5
     import keyring
+    import select
     import termios
     import atexit
     import tty
@@ -180,9 +180,9 @@ auto_adjust_volatility = True
 volatile_markets = False
 very_quiet_markets = False
 if volatile_markets:
-    trade_range_multiplier = 1.5
+    trade_range_multiplier = 1.8
 elif very_quiet_markets:
-    trade_range_multiplier = 0.75
+    trade_range_multiplier = 0.8
 else:
     trade_range_multiplier = 1.0
 
@@ -257,7 +257,7 @@ watchlist_symbols = [('EURUSD', 0.000222 / trade_range_multiplier,
 # 0 is the first one, 1 is second one etc
 selected_trade_symbol = 1
 
-# baseline watchlist for volatility handling
+# define baseline watchlist for volatility handling
 watchlist_symbols_baseline = []
 for symbol in watchlist_symbols:
     watchlist_symbols_baseline.append((symbol[0], symbol[1] * trade_range_multiplier, \
@@ -319,7 +319,7 @@ profit_setting = [0.618, 0.786]
 # price retraces 0.5R from the peak profit.
 # similarly for +4.0R, +6.5R to lock profits,
 # trailing even tighter with 0.25R and 0.13R.
-# adding a new one at +0.618R with 1.0R trail.
+# just newly added +0.618R with 1.0R trail.
 protective_stop = True
 protective_setting = [(0.618, 1.0),
                       (1.000, 0.5),
@@ -379,7 +379,7 @@ if swing_trading_mode:
 
 # how often to check account status
 # and floating p&l plus positions
-polling_period_in_sec = 0.100
+polling_period_in_sec = 0.050
 
 # data file to store capital peaks
 risk_data_file = 'risk_engine.txt'
@@ -410,7 +410,7 @@ def flatten_all_positions(symbol=None):
 
     if symbol == None:
         # explicit call for metatrader5 package
-        # sending None will return no result
+        # because sending None return no result
         positions = mt5.positions_get()
     else:
         positions = mt5.positions_get(symbol=symbol)
@@ -1041,15 +1041,17 @@ if platform.system() == 'Darwin':
     mt5_server = keyring.get_password('MT5_Account', 'server')
     mt5.login(mt5_login, mt5_password, mt5_server)
 else:
-    # Windows MT5 package straightforward to initialize
-    # OS check is done during import no need check again
+    # Windows MT5 package is straightforward to initialize
+    # OS check done during import no need to check again
     mt5.initialize()
 
 # initial clear screen before printing figures
 # and reduce terminal window size if enabled
 os.system('cls' if os.name == 'nt' else 'clear')
+
 # optimally reduce terminal size to show status
-if resize_terminal_window:
+if resize_terminal_window and \
+platform.system() == 'Darwin':
     terminal_rows = 5
     if display_max_balance:
         terminal_rows += 1
@@ -1077,16 +1079,12 @@ if platform.system() == 'Darwin':
 
     # below start command to not let laptop sleep
     # but allow display dim while still running
-    # for Windows VPS it default does not sleep
+    # for Windows VPS by default does not sleep
     subprocess.Popen(
         ['caffeinate', '-i', '-w', str(os.getpid())],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
     )
-else:
-    # disable key inputs for Windows as it is different
-    # for the implementation to read keys without Enter
-    enable_keys_to_trade = False
 
 # calculate trading hours in defined trading window
 trading_start_hour = int(trading_start_utc_time[:2])
@@ -1187,19 +1185,17 @@ try:
                     current_bollinger_for_symbols[default_trade_symbol]['upper'] - \
                     current_bollinger_for_symbols[default_trade_symbol]['lower']
 
-                # then make adjustments base on range setting now and price range
-                # price ranges are segmented to 0.75, 1.0, 1.5 now but
-                # can be fine-tuned to 0.5, 0.75, 1.0, 1.5, 2.0 later
+                # then make parameter adjustments base on price range now
                 if current_price_range >= 4 * timeframe_multiplier * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     volatile_markets = True
                     very_quiet_markets = False
-                    trade_range_multiplier = 1.5
+                    trade_range_multiplier = 1.8
                 elif current_price_range <= 1.0 * timeframe_multiplier * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     very_quiet_markets = True
                     volatile_markets = False
-                    trade_range_multiplier = 0.75
+                    trade_range_multiplier = 0.8
                 else:
                     volatile_markets = False
                     very_quiet_markets = False
@@ -1713,8 +1709,10 @@ try:
 
         # 12) handle pre-defined keys to place or close trades
         # will wait up to polling_period_in_sec delay but
-        # immediately execute on keypress detected 
-        if enable_keys_to_trade:
+        # immediately execute on keypress detected
+        # disable key inputs for Windows as it uses a different
+        # approach using msvcrt package to read keys without Enter
+        if enable_keys_to_trade and platform.system() == 'Darwin':
             key_ready, _, _ = select.select([sys.stdin], [], [], polling_period_in_sec)
             if key_ready:
                 key_pressed = sys.stdin.read(1).lower()
@@ -1892,7 +1890,8 @@ finally:
     # clear screen and resize back terminal window if needed
     sys.stdout.write("\033[H\033[2J\033[3J")
     sys.stdout.flush()
-    if resize_terminal_window:
+    if resize_terminal_window and \
+    platform.system() == 'Darwin':
         sys.stdout.write(f'\x1b[8;{original_term_size.lines};{original_term_size.columns}t')
         sys.stdout.flush()        
     mt5.shutdown()
