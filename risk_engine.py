@@ -1023,14 +1023,14 @@ def previous_candle_has_tail(symbol, direction):
         if candle_high > candle_close >= candle_open:
             candle_open_high_range = candle_high - candle_open
             if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
-            and (candle_high - candle close) > (candle_open - candle_low):
+            and (candle_high - candle_close) > (candle_open - candle_low):
                 return True
 
         # red candle with tail on top and no longer tail below
         elif candle_high > candle_open > candle_close:
             candle_close_high_range = candle_high - candle_close
             if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
-            and (candle_high - candle open) > (candle_close - candle_low):
+            and (candle_high - candle_open) > (candle_close - candle_low):
                 return True
 
     elif direction == 'SELL':
