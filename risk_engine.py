@@ -1004,6 +1004,9 @@ def previous_candle_has_tail(symbol, direction):
     # useful to avoid entering in larger timeframe
     # against developing potential trend reversal
 
+    # define threshold to be considered a tail
+    tail_threshold = 0.5
+
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
     if latest_candles is not None and len(latest_candles) == 3:
@@ -1015,10 +1018,36 @@ def previous_candle_has_tail(symbol, direction):
     candle_low = latest_candles[1][3]
     candle_close = latest_candles[1][4]
 
-    if direction == 'UP':
-        pass
-    else if direction == 'DOWN':
-        pass
+    if direction == 'BUY':
+        # green candle with tail on top and no longer tail below
+        if candle_high > candle_close >= candle_open:
+            candle_open_high_range = candle_high - candle_open
+            if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
+            and (candle_high - candle close) > (candle_open - candle_low):
+                return True
+
+        # red candle with tail on top and no longer tail below
+        elif candle_high > candle_open >= candle_close:
+            candle_close_high_range = candle_high - candle_close
+            if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
+            and (candle_high - candle open) > (candle_close - candle_low):
+                return True
+
+    elif direction == 'SELL':
+        # red candle with tail below and no longer tail above
+        if candle_low < candle_close < candle_open:
+            candle_open_low_range = candle_open - candle_low
+            if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
+            and (candle_close - candle_low) > (candle_high - candle_open):
+                return True
+
+        # green candle with tail below and no longer tail above
+        elif candle_low < candle_open < candle_close:
+            candle_close_low_range = candle_close - candle_low
+            if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
+            and (candle_open - candle_low) > (candle_high - candle_close):
+                return True
+
     else:
         return False 
  
@@ -1418,7 +1447,6 @@ try:
             print('\033[H\033[J[Risk 13 x ' + trade_symbol_text + ']', \
                 max_balance_text, balance_text, equity_text, pnl_text, \
                 trade_size_text, trend_bias_text, force_refresh_msg)
-            print(account_balance_history[selected_trade_symbol])
             force_refresh_msg = ''
 
             if log_intraday_equity:
@@ -1571,7 +1599,7 @@ try:
                                 account_balance_history[selected_trade_symbol].pop()
                             # else apply switching of direction for ema_rejection_setup()
                             # heuristics logic to decide whether to flip trading strategy
-                            elif auto_trade_heuristics_switch:
+                            elif auto_trade_heuristics_switch and closed_trade_pnl < 0:
                                 consecutive_losses = 0
                                 for n in range(auto_trade_heuristics_lookback):
                                     if len(account_balance_history[selected_trade_symbol])>(n+1):
@@ -1607,9 +1635,12 @@ try:
                                     symbol_consecutive_losses[selected_trade_symbol] = 0
 
                         # remove the impact of position closure for symbol on other symbols
+                        # also remove impact for current symbol unless it is setup to track
                         for symbol in range(len(watchlist_symbols)):
-                            if symbol == selected_trade_symbol:
-                                pass # skip current selected symbol
+                            if symbol == selected_trade_symbol and \
+                            latest_trade_for_symbols[default_trade_symbol] in \
+                            ['ema_rejection_setup']:
+                                pass # skip current selected symbol in-scope setup
                             else:
                                 temp_balance_list = []
                                 for n in range(auto_trade_heuristics_lookback + 1):
@@ -1623,28 +1654,32 @@ try:
                                             temp_balance_list.pop())
 
                     # now do trade signal checks, sanity checks, execution and logging
-                    # first, check mean reversion setup to avoid entering extremes
                     # signal_to_execute and entry_cut_loss_multiplier are defined
                     # independently for potential granular control of the setups
                     # if no need for customisation can define at the top in future
+                    # first, check mean reversion setup to avoid entering extremes
                     # trade_entry_signal = sma_reversion_setup(default_trade_symbol)
-                    trade_entry_signal = 'WAIT' # setup expectancy is bad, disable it
+                    trade_entry_signal = 'WAIT' # this setup expectancy is bad, disable
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
                         signal_to_execute = trade_entry_signal
                         entry_cut_loss_multiplier = 1.0
                     else:
                         # second, check for momentum using momentum_setup() for signal
-                        # that setup detects a strong directional trend to trade it
+                        # this setup detects a strong directional trend to trade it
                         trade_entry_signal = momentum_setup(default_trade_symbol)
+                        if previous_candle_has_tail(default_trade_symbol, trade_entry_signal):
+                            trade_entry_signal = 'WAIT'
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
                             signal_to_execute = trade_entry_signal
                             entry_cut_loss_multiplier = 1.0
                         else:
                             # third, check the smaller period ema_breakout_setup() for signal
-                            # that setup detects mid trend continuation post ema_rejection_setup()
+                            # this setup detects trend continuation post ema_rejection_setup()
                             trade_entry_signal = ema_breakout_setup(default_trade_symbol)
+                            if previous_candle_has_tail(default_trade_symbol, trade_entry_signal):
+                                trade_entry_signal = 'WAIT'
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
                                     'ema_breakout_setup'
@@ -1652,12 +1687,15 @@ try:
                                 entry_cut_loss_multiplier = 1.0
                             else:
                                 # fourth, check bigger period ema_rejection_setup() for signal
-                                # that setup detects the start of a new trend or continuation
+                                # this setup detects the start of a new trend or continuation
                                 trade_entry_signal = ema_rejection_setup(default_trade_symbol)
+                                if previous_candle_has_tail(default_trade_symbol, \
+                                trade_entry_signal):
+                                    trade_entry_signal = 'WAIT'
                                 if trade_entry_signal != 'WAIT':
                                     latest_trade_for_symbols[default_trade_symbol] = \
                                         'ema_rejection_setup'
-                                    # handle trading reverse signal when algo mismatches market
+                                    # handle reversing signal when algo mismatches market
                                     if auto_trade_reverse_signals[selected_trade_symbol]:
                                         if trade_entry_signal == 'BUY':
                                             signal_to_execute = 'SELL'
@@ -1668,8 +1706,8 @@ try:
                                         signal_to_execute = trade_entry_signal
                                         entry_cut_loss_multiplier = 1.0
                                 elif False:
-                                    # this setup does not seem to have an edge, will need
-                                    # additional filters and conditions before enabling it
+                                    # this setup does not seem to have an edge, need
+                                    # additional filters and conditions before enabling
                                     # fifth, check horizontal key levels with key_levels_setup()
                                     # that setup detects price moving between key price levels
                                     trade_entry_signal = \
@@ -1677,8 +1715,6 @@ try:
                                     if trade_entry_signal != 'WAIT':
                                         latest_trade_for_symbols[default_trade_symbol] = \
                                             'key_levels_setup'
-                                        # setup seems positive bias, don't negate it and
-                                        # reverse signal like ema_rejection_setup()
                                         signal_to_execute = trade_entry_signal
                                         entry_cut_loss_multiplier = 1.0
 
