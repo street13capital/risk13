@@ -1027,7 +1027,7 @@ def previous_candle_has_tail(symbol, direction):
                 return True
 
         # red candle with tail on top and no longer tail below
-        elif candle_high > candle_open >= candle_close:
+        elif candle_high > candle_open > candle_close:
             candle_close_high_range = candle_high - candle_close
             if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
             and (candle_high - candle open) > (candle_close - candle_low):
@@ -1035,7 +1035,7 @@ def previous_candle_has_tail(symbol, direction):
 
     elif direction == 'SELL':
         # red candle with tail below and no longer tail above
-        if candle_low < candle_close < candle_open:
+        if candle_low < candle_close <= candle_open:
             candle_open_low_range = candle_open - candle_low
             if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
             and (candle_close - candle_low) > (candle_high - candle_open):
@@ -1050,7 +1050,37 @@ def previous_candle_has_tail(symbol, direction):
 
     else:
         return False 
- 
+
+def valid_trading_window(symbol):
+    # helper function to avoid placing trades
+    # when exchanges and symbols are closed
+
+    if symbol == 'BTCUSD':
+        # avoid opening trades near 2200 UTC close
+        if datetime.now(timezone.utc).hour == 21:
+            return False
+
+        # avoid opening during closure and at opening
+        elif datetime.now(timezone.utc).hour == 22 and \
+        datetime.now(timezone.utc).minute >= 10 and \
+        datetime.now(timezone.utc).weekday() != 4:
+            return True
+
+        # special window timing for Saturday opening
+        elif datetime.now(timezone.utc).hour == 22 and \
+        datetime.now(timezone.utc).minute >= 50 and \
+        datetime.now(timezone.utc).weekday() == 4:
+            return True
+
+        # rest of trading window is ok to open trade
+        else:
+            return True
+
+    else:
+        # for all others, avoid the 2000 to 2359 UTC reasonable window
+        # check if this works for what is traded and daylight savings
+        return (datetime.now(timezone.utc).hour not in [20, 21, 22, 23])
+
 def refresh_daily_peak_balance():
     global current_date, account, daily_peak_balance, weekly_peak_balance, capital_park_in_bank
     account = mt5.account_info()
@@ -1719,11 +1749,9 @@ try:
                                         entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
-                        # avoid placing trades where exchanges and symbols are closed
-                        # in this case, avoid the 2100 to 2300 UTC reasonable window
-                        # check if this works for what is traded and daylight savings
+                        # check if valid trading window for symbol
                         if enable_auto_trade_place_trades and \
-                        (datetime.now(timezone.utc).hour not in [21, 22]):
+                        valid_trading_window(default_trade_symbol):
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:
