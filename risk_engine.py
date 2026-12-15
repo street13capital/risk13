@@ -48,7 +48,7 @@ micro_trading_enabled = False
 distributed_daily_risk = True
 trading_start_utc_time = '0000'
 trading_end_utc_time = '2000'
-total_trading_sessions = 5
+total_trading_sessions = 4
 
 # URL to read instruction and control auto-trading remotely
 # can be any public website URL, in this case use GitHub gist
@@ -627,12 +627,10 @@ def ema_breakout_setup(symbol):
     # have to do the breakout loss cool down logic here so that
     # the ema rejection setup will be checked in the main loop
     # even if the trade signal is ignored at ema breakout setup
-    # update - disable breakout loss cool down keep breakeven stop
-    # this way will re-enter stopped out trades more aggressively
 
     if price_zone_change(symbol, 'ema3', 'ABOVE', latest_candles) \
     and established_uptrend and emas_are_diverging and close_above_78ema:
-        if False and breakout_loss_cooldown_enabled and \
+        if breakout_loss_cooldown_enabled and \
         have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
@@ -641,7 +639,7 @@ def ema_breakout_setup(symbol):
 
     elif price_zone_change(symbol, 'ema3', 'BELOW', latest_candles) \
     and established_downtrend and emas_are_diverging and close_below_78ema:
-        if False and breakout_loss_cooldown_enabled and \
+        if breakout_loss_cooldown_enabled and \
         have_breakout_loss_recently[selected_trade_symbol]:
             have_breakout_loss_recently[selected_trade_symbol] = False
             return 'WAIT'
@@ -1525,7 +1523,7 @@ try:
                             # latest is snoozing only for sma_reversion_setup()
                             # to favour capturing more profits on a trending run
                             if latest_trade_for_symbols[default_trade_symbol] in \
-                            ['sma_reversion_setup']:
+                            ['ema_breakout_setup', 'sma_reversion_setup']:
                                 breakout_trade_pnl = account.balance - \
                                     breakout_pre_trade_balance[selected_trade_symbol]
                                 if breakout_loss_cooldown_enabled and (breakout_trade_pnl < 0):
@@ -1687,9 +1685,9 @@ try:
                                 if len(account_balance_history[selected_trade_symbol]) == 0:
                                     account_balance_history[selected_trade_symbol].\
                                         append(account.balance)
-                                # make initial baseline reference for sma_reversion_setup()
+                                # make initial baseline reference for cooldown setup(s)
                                 if latest_trade_for_symbols[default_trade_symbol] in \
-                                ['sma_reversion_setup']:
+                                ['ema_breakout_setup', 'sma_reversion_setup']:
                                     breakout_pre_trade_balance[selected_trade_symbol] = \
                                         account.balance
                                 trade_position_open[selected_trade_symbol] = True
