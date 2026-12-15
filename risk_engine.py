@@ -511,6 +511,13 @@ def get_current_trend(symbol):
 def price_zone_change(symbol, boundary, direction, latest_candles):
     ema_data = current_emas_for_symbols[symbol]
 
+    # use [4] instead of .close because of data structure differences
+    # between mt5 package for macOS (3rd-party) and Windows (official)
+    # on macOS it is referenced with .close while Windows is ['close']
+    # if don't use [4] will need to waste compute to normalise data
+    # the key fields are 0 time, 1 open, 2 high, 3 low, 4 close
+    # additional fields are 5 tick volume, 6 spread
+ 
     if direction == 'ABOVE':
         if latest_candles[0][4] < previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1][4] > ema_data[boundary]:
@@ -991,6 +998,29 @@ def key_levels_setup(symbol):
         return key_levels_setup_signal
     else:
         return 'WAIT'
+
+def previous_candle_has_tail(symbol, direction):
+    # to detect rejection in the smaller timeframe
+    # useful to avoid entering in larger timeframe
+    # against developing potential trend reversal
+
+    latest_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
+    if latest_candles is not None and len(latest_candles) == 3:
+        if latest_candles[0][0] > latest_candles[-1][0]:
+            latest_candles = latest_candles[::-1]
+
+    candle_open = latest_candles[1][1]
+    candle_high = latest_candles[1][2]
+    candle_low = latest_candles[1][3]
+    candle_close = latest_candles[1][4]
+
+    if direction == 'UP':
+        pass
+    else if direction == 'DOWN':
+        pass
+    else:
+        return False 
  
 def refresh_daily_peak_balance():
     global current_date, account, daily_peak_balance, weekly_peak_balance, capital_park_in_bank
@@ -1047,27 +1077,26 @@ else:
 # and reduce terminal window size if enabled
 os.system('cls' if os.name == 'nt' else 'clear')
 
-# optimally reduce terminal size to show status
-if resize_terminal_window and \
-platform.system() == 'Darwin':
-    terminal_rows = 5
-    if display_max_balance:
-        terminal_rows += 1
-    if display_balance:
-        terminal_rows += 1
-    if display_equity:
-        terminal_rows += 1
-    if display_trend_bias:
-        terminal_rows += 1
-    if show_auto_trade_debug_info:
-        terminal_rows += 8
-    original_term_size = os.get_terminal_size()
-    sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
-    sys.stdout.flush()
-
-# below accept key inputs without enter
-# and restore original setting on exit
 if platform.system() == 'Darwin':
+    # optimally reduce terminal size to show status
+    if resize_terminal_window:
+        terminal_rows = 5
+        if display_max_balance:
+            terminal_rows += 1
+        if display_balance:
+            terminal_rows += 1
+        if display_equity:
+            terminal_rows += 1
+        if display_trend_bias:
+            terminal_rows += 1
+        if show_auto_trade_debug_info:
+            terminal_rows += 8
+        original_term_size = os.get_terminal_size()
+        sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
+        sys.stdout.flush()
+
+    # below to accept key inputs without enter
+    # and to restore original setting on exit
     def restore_terminal():
         termios.tcsetattr(stdin_fd, termios.TCSADRAIN, old_terminal_settings)
     stdin_fd = sys.stdin.fileno()
@@ -1349,15 +1378,14 @@ try:
                     replace('EMA ', '').replace('SMA ', '') + \
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
-                    '\n' + \
+                    '\n' + 'Breakout loss:   ' + \
+                    str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Reverse signal:  ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     engine_remotely_disabled_text
-                    # '\n' + 'Break/Rev loss:  ' + \
-                    # str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     # '3EMA:  ' + \
                     # f'{current_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
                     # '13EMA: ' + \
@@ -1390,6 +1418,7 @@ try:
             print('\033[H\033[J[Risk 13 x ' + trade_symbol_text + ']', \
                 max_balance_text, balance_text, equity_text, pnl_text, \
                 trade_size_text, trend_bias_text, force_refresh_msg)
+            print(account_balance_history[selected_trade_symbol])
             force_refresh_msg = ''
 
             if log_intraday_equity:
