@@ -1014,7 +1014,7 @@ def previous_candle_has_tail(symbol, direction):
     global breakout_loss_cooldown_enabled
 
     # define threshold to be considered a tail
-    tail_threshold = 0.5
+    tail_threshold = 0.5 # ie at halfway point
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
@@ -1059,7 +1059,7 @@ def previous_candle_has_tail(symbol, direction):
 
     # repeat same test at higher threshold combined with
     # breaking 2 standard deviation in previous close
-    tail_threshold = 0.667
+    tail_threshold = 0.7 # ie 0.667 with 5% extra buffer
 
     # override to prevent skipping signal from sma_reversion_setup()
     breakout_loss_setting_now = breakout_loss_cooldown_enabled
