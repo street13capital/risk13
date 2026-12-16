@@ -1038,8 +1038,7 @@ def key_levels_setup(symbol):
     # or some other filter could be added to it to produce an edge
     # printing its output for the time being to gauge usefulness
     global key_levels_details
-    key_levels_details = key_levels_bias + ' - ' + \
-    str(key_line) + ' ' + str(list(map(float, key_levels)))
+    key_levels_details = str(key_line) + ' ' + str(list(map(float, key_levels)))
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
