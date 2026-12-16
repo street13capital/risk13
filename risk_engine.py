@@ -119,6 +119,8 @@ breakout_loss_cooldown_enabled = True
 
 # threshold to trigger momentum setup signal
 momentum_setup_candles_threshold = 10
+# another threshold on price not touching ema
+momentum_ema_candles_threshold = 6
 
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
@@ -661,6 +663,12 @@ def ema_breakout_setup(symbol):
     else:
         return 'WAIT'
 
+def candle_touched_level(candle_open, candle_high, candle_low, candle_close, price_level):
+    if candle_low <= price_level <= candle_high:
+        return True
+    else:
+        return False
+
 def momentum_count(symbol):
     # - missing gravity setup
     # - pass escape velocity
@@ -708,6 +716,29 @@ def momentum_count(symbol):
             else:
                 total_continuous_candles[symbol] = 2
 
+    # this is a second momentum variant for price
+    # not touching ema for certain count of candles
+    # initialise to 0 on first run for the symbol
+    # but only if candle is touching the ema level
+    global total_ema_continuous_candles
+    if symbol not in total_ema_continuous_candles:
+        if candle_touched_level(latest_candles[1][1], latest_candles[1][2], \
+        latest_candles[1][3], latest_candles[1][4], current_emas_for_symbols[symbol]['ema13']):
+            total_ema_continuous_candles[symbol] = 0
+    
+    elif candle_touched_level(latest_candles[1][1], latest_candles[1][2], \
+    latest_candles[1][3], latest_candles[1][4], current_emas_for_symbols[symbol]['ema13']):
+        # if candle touches ema reset candles count to 0
+        total_ema_continuous_candles[symbol] = 0
+
+    elif latest_candles[1][4] > current_emas_for_symbols[symbol]['ema13']:
+        # using max for case of gap-up through ema without touching else +1
+        total_ema_continuous_candles[symbol] = max(1, total_ema_continuous_candles[symbol] + 1)
+
+    elif latest_candles[1][4] < current_emas_for_symbols[symbol]['ema13']:
+        # using min for case of gap-down through ema without touching else -1
+        total_ema_continuous_candles[symbol] = min(-1, total_ema_continuous_candles[symbol] - 1)
+
 def momentum_setup(symbol):
     # - momentum_count() has counting logic
     # - momentum_setup() fires the trigger
@@ -717,21 +748,39 @@ def momentum_setup(symbol):
     # give signals on hitting 10 then reset count
     # for > 10 and < -10 let momentum_count() reset
     # happens if there is open position at 10th count
-
     # no heuristics to throttle this trade setup
     # because it is not that common on any day
 
-    global total_continuous_candles
+    # a second variant setup is price not touching ema
+    # for certain number of candles, default 6 candles
+    # for eg if price doesn't touch 13ema for 6 x 5-min
+    # then it can be inferred that the price is bullish
+    # as it manages to stay above and not touch the ema
+    # no heuristics at the moment but watch trade data
+
+    momentum_setup_signal = 'WAIT'
+    global total_continuous_candles, total_ema_continuous_candles
     if total_continuous_candles[symbol] == momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
-        return 'BUY'
+        momentum_setup_signal = 'BUY'
 
     elif total_continuous_candles[symbol] == -momentum_setup_candles_threshold:
         total_continuous_candles[symbol] = 0
-        return 'SELL'
+        momentum_setup_signal = 'SELL'
 
-    else:
-        return 'WAIT'
+    # check the ema condition second because it seems more reliable than the
+    # consecutive candles setup, checking second overrides in case of conflict
+    if symbol in total_ema_continuous_candles and \
+    total_ema_continuous_candles[symbol] == momentum_ema_candles_threshold:
+        del total_ema_continuous_candles[symbol]
+        momentum_setup_signal = 'BUY'
+
+    elif symbol in total_ema_continuous_candles and \
+    total_ema_continuous_candles[symbol] == -momentum_ema_candles_threshold:
+        del total_ema_continuous_candles[symbol]
+        momentum_setup_signal = 'SELL'
+
+    return momentum_setup_signal
 
 def update_bollinger_bands(symbol, period):
     global current_bollinger_for_symbols, previous_bollinger_for_symbols
@@ -957,7 +1006,7 @@ def get_key_levels(df_clean):
                 key_line = lower_line
                 break
 
-    return trend_bias, latest_price, key_line
+    return trend_bias, latest_price, key_line, shortlisted_lines_coefficients
 
 def linear_regression_line(clusters):
     # return best fit point from a list of points
@@ -982,7 +1031,12 @@ def key_levels_setup(symbol):
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 288)
     closed_candles = pd.DataFrame([c[4] for c in candles_in_scope[:-1]])
     closed_candles.columns = ['Close']
-    key_levels_bias, latest_close, key_line = get_key_levels(closed_candles)
+    key_levels_bias, latest_close, key_line, key_levels = get_key_levels(closed_candles)
+
+    # this setup has no edge but its output could be useful as filter
+    # or some other filter could be added to it to produce an edge
+    # printing its output for the time being to gauge usefulness
+    print(key_levels_bias, '-', key_line, key_levels)
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
@@ -1293,6 +1347,7 @@ previous_emas_for_symbols = {}
 
 # store continous candlesticks count for momentum setup
 total_continuous_candles = {}
+total_ema_continuous_candles = {}
 
 # store the previous and current bollinger band values
 current_bollinger_for_symbols = {}
@@ -1479,6 +1534,11 @@ try:
                 if show_auto_trade_debug_info:
                     if default_trade_symbol not in total_continuous_candles:
                         total_continuous_candles[default_trade_symbol] = 0
+                    if default_trade_symbol not in total_ema_continuous_candles:
+                        ema_continous_candles_count = 0
+                    else:
+                        ema_continous_candles_count = \
+                        total_ema_continuous_candles[default_trade_symbol]
                     if default_trade_symbol not in latest_trade_for_symbols:
                         latest_trade_for_symbols[default_trade_symbol] = 'Automated Trading'
                     if signal_to_execute:
@@ -1503,7 +1563,7 @@ try:
                     replace('EMA ', '').replace('SMA ', '') + \
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
-                    '\n' + 'Breakout loss:   ' + \
+                    ' | ' + str(ema_continous_candles_count) + '\n' + 'Breakout loss:   ' + \
                     str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
@@ -1646,6 +1706,7 @@ try:
                 # counting for momentum candles before if block because
                 # the counting should continue even with open position
                 momentum_count(default_trade_symbol)
+
                 positions = mt5.positions_get(symbol=default_trade_symbol)
                 if (positions is None or len(positions) == 0) and remote_enable_auto_trading:
 
@@ -1856,6 +1917,11 @@ try:
                             writer.writerow([(datetime.now(timezone.utc) + \
                             timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),
                             trade_entry_signal,signal_to_execute])
+
+                # this setup has no edge but maybe its output
+                # can be used as filter for other in-use setups
+                # do call here after above trade signal and entry
+                key_levels_setup(default_trade_symbol)
 
                 # at every timeframe period check for remote instruction
                 # can be any public website URL, in this case GitHub gist
