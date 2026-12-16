@@ -284,10 +284,10 @@ trade_peak_profit = [0] * len(watchlist_symbols)
 # and other operational metrics and counters
 trade_position_open = [False] * len(watchlist_symbols)
 account_balance_history = [[] for _ in range(len(watchlist_symbols))]
-symbol_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
 have_breakout_loss_recently = [False] * len(watchlist_symbols)
+symbol_consecutive_losses = [0] * len(watchlist_symbols)
 auto_trade_reverse_signals = [True] * len(watchlist_symbols)
 auto_trade_snooze_seed_delay = [4800 * timeframe_multiplier] * len(watchlist_symbols)
 
