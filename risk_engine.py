@@ -405,6 +405,7 @@ weekly_peak_balance = None
 last_printout_time = 0
 force_subloop_refresh = False
 force_refresh_msg = ''
+key_levels_details = ''
 signal_to_execute = ''
 
 def flatten_all_positions(symbol=None):
@@ -1036,7 +1037,8 @@ def key_levels_setup(symbol):
     # this setup has no edge but its output could be useful as filter
     # or some other filter could be added to it to produce an edge
     # printing its output for the time being to gauge usefulness
-    print(key_levels_bias, '-', key_line, key_levels)
+    global key_levels_details
+    key_levels_details = key_levels_bias + ' - ' + str(key_line) + ' ' + str(key_levels)
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
@@ -1199,7 +1201,7 @@ def valid_trading_window(symbol):
     else:
         # for all others, avoid the 2000 to 2359 UTC reasonable window
         # check if this works for what is traded and daylight savings
-        return (datetime.now(timezone.utc).hour not in [20, 21, 22, 23])
+        return (current_time.hour not in [20, 21, 22, 23])
 
 def refresh_daily_peak_balance():
     global current_date, account, daily_peak_balance, weekly_peak_balance, capital_park_in_bank
@@ -1269,7 +1271,7 @@ if platform.system() == 'Darwin':
         if display_trend_bias:
             terminal_rows += 1
         if show_auto_trade_debug_info:
-            terminal_rows += 8
+            terminal_rows += 9
         original_term_size = os.get_terminal_size()
         sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
         sys.stdout.flush()
@@ -1570,6 +1572,7 @@ try:
                     'Reverse signal:  ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
+                    key_levels_details + '\n' + \
                     engine_remotely_disabled_text
                     # '3EMA:  ' + \
                     # f'{current_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
