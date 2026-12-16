@@ -318,15 +318,16 @@ profit_stop_percentage = 0.618
 profit_setting = [0.618, 0.786]
 
 # if price moved +1.0R, exit positions when
-# price retraces 0.5R from the peak profit.
-# similarly for +3.0R, +5.0R to lock profits,
-# trailing even tighter with 0.25R and 0.13R.
-# just newly added +0.618R with 1.0R trail.
+# price retraces 0.39R from the peak profit.
+# similarly for +2.0R, +4.0R to lock profits,
+# trailing even tighter with 0.26R and 0.13R.
+# newly added +0.618R with 1.0R trailing stop
+# to cover gap from +0.382R BE stop to +1.0R
 protective_stop = True
-protective_setting = [(0.618, 1.0),
-                      (1.000, 0.5),
-                      (3.000, 0.25),
-                      (5.000, 0.13)]
+protective_setting = [(0.618, 1.00),
+                      (1.000, 0.39),
+                      (2.000, 0.26),
+                      (4.000, 0.13)]
 
 # swing (or gangster) trading mode where no stops
 # no limits are imposed other than weekly risk limit
