@@ -321,10 +321,10 @@ profit_setting = [0.618, 0.786]
 # price retraces 0.39R from the peak profit.
 # similarly for +2.0R, +4.0R to lock profits,
 # trailing even tighter with 0.26R and 0.13R.
-# newly added +0.618R with 1.0R trailing stop
+# newly added +0.618R with 0.78R trailing stop
 # to cover gap from +0.382R BE stop to +1.0R
 protective_stop = True
-protective_setting = [(0.618, 1.00),
+protective_setting = [(0.618, 0.78),
                       (1.000, 0.39),
                       (2.000, 0.26),
                       (4.000, 0.13)]
