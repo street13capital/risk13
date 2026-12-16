@@ -1052,6 +1052,43 @@ def previous_candle_has_tail(symbol, direction):
             and (candle_open - candle_low) > (candle_high - candle_close):
                 return True
 
+    # repeat same test at higher threshold combined with
+    # breaking 2 standard deviation in previous close
+    tail_threshold = 0.667
+
+    if sma_reversion_setup(symbol) in ['WAIT', direction]:
+        return False
+
+    if direction == 'BUY':
+        # green candle with tail on top and no longer tail below
+        if candle_high > candle_close >= candle_open:
+            candle_open_high_range = candle_high - candle_open
+            if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
+            and (candle_high - candle_close) > (candle_open - candle_low):
+                return True
+
+        # red candle with tail on top and no longer tail below
+        elif candle_high > candle_open > candle_close:
+            candle_close_high_range = candle_high - candle_close
+            if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
+            and (candle_high - candle_open) > (candle_close - candle_low):
+                return True
+
+    elif direction == 'SELL':
+        # red candle with tail below and no longer tail above
+        if candle_low < candle_close <= candle_open:
+            candle_open_low_range = candle_open - candle_low
+            if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
+            and (candle_close - candle_low) > (candle_high - candle_open):
+                return True
+
+        # green candle with tail below and no longer tail above
+        elif candle_low < candle_open < candle_close:
+            candle_close_low_range = candle_close - candle_low
+            if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
+            and (candle_open - candle_low) > (candle_high - candle_close):
+                return True
+
     else:
         return False 
 
