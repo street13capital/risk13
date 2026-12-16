@@ -287,7 +287,7 @@ symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
 have_breakout_loss_recently = [False] * len(watchlist_symbols)
 auto_trade_reverse_signals = [True] * len(watchlist_symbols)
-auto_trade_snooze_seed_delay = [3600 * timeframe_multiplier] * len(watchlist_symbols)
+auto_trade_snooze_seed_delay = [4800 * timeframe_multiplier] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
