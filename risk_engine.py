@@ -1038,7 +1038,7 @@ def key_levels_setup(symbol):
     # or some other filter could be added to it to produce an edge
     # printing its output for the time being to gauge usefulness
     global key_levels_details
-    key_levels_details = str(key_line) + ' ' + str(list(map(float, key_levels)))
+    key_levels_details = str(key_line)
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
@@ -1572,7 +1572,7 @@ try:
                     'Reverse signal:  ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
-                    key_levels_details + '\n' + \
+                    'Key level:       ' + key_levels_details + '\n' + \
                     engine_remotely_disabled_text
                     # '3EMA:  ' + \
                     # f'{current_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
