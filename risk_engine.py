@@ -1008,6 +1008,10 @@ def previous_candle_has_tail(symbol, direction):
     # useful to avoid entering in larger timeframe
     # against developing potential trend reversal
 
+    # to override the global setting to prevent
+    # skipping signal from sma_reversion_setup()
+    global breakout_loss_cooldown_enabled
+
     # define threshold to be considered a tail
     tail_threshold = 0.5
 
@@ -1056,8 +1060,13 @@ def previous_candle_has_tail(symbol, direction):
     # breaking 2 standard deviation in previous close
     tail_threshold = 0.667
 
+    # override to prevent skipping signal from sma_reversion_setup()
+    breakout_loss_setting_now = breakout_loss_cooldown_enabled
+    breakout_loss_cooldown_enabled = False
     if sma_reversion_setup(symbol) in ['WAIT', direction]:
+        breakout_loss_cooldown_enabled = breakout_loss_setting_now
         return False
+    breakout_loss_cooldown_enabled = breakout_loss_setting_now
 
     if direction == 'BUY':
         # green candle with tail on top and no longer tail below
