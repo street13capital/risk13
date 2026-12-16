@@ -1106,22 +1106,37 @@ def valid_trading_window(symbol):
     # helper function to avoid placing trades
     # when exchanges and symbols are closed
 
+    # all time in this function in UTC time
+    current_time = datetime.now(timezone.utc)
+
     if symbol == 'BTCUSD':
         # avoid opening trades near 2200 UTC close
-        if datetime.now(timezone.utc).hour == 21:
+        if current_time.hour == 21 and \
+        current_time.minute <= 15:
+            return True
+        elif current_time.hour == 21 and \
+        current_time.minute > 15:
             return False
 
         # avoid opening during closure and at opening
-        elif datetime.now(timezone.utc).hour == 22 and \
-        datetime.now(timezone.utc).minute >= 10 and \
-        datetime.now(timezone.utc).weekday() != 4:
+        elif current_time.hour == 22 and \
+        current_time.minute >= 10 and \
+        current_time.weekday() != 4:
             return True
+        elif current_time.hour == 22 and \
+        current_time.minute < 10 and \
+        current_time.weekday() != 4:
+            return False
 
         # special window timing for Saturday opening
-        elif datetime.now(timezone.utc).hour == 22 and \
-        datetime.now(timezone.utc).minute >= 50 and \
-        datetime.now(timezone.utc).weekday() == 4:
+        elif current_time.hour == 22 and \
+        current_time.minute >= 50 and \
+        current_time.weekday() == 4:
             return True
+        elif current_time.hour == 22 and \
+        current_time.minute < 50 and \
+        current_time.weekday() == 4:
+            return False
 
         # rest of trading window is ok to open trade
         else:
