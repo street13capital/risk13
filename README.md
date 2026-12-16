@@ -24,7 +24,7 @@ This repo is an intraday risk engine to assist with risk management for my discr
 |Trade Management|Description|
 |:---------------|:----------|
 |breakeven stop|get out of trades if they hit +0.382R and return to breakeven|
-|profit target stops|lock profits if price reverses below +0.618R +0.786R levels|
+|profit target stops|lock profits if price reverses below +0.618R, +0.786R levels|
 |protective stops|tighten stop progressively at +0.618R, +1.0R, +2.0R, +4.0R|
 |multiple positions|stops and risk limits work for multiple concurrent symbols|
 |experimental entry|enabled auto trade entry under testing & development|
