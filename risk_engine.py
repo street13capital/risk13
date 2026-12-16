@@ -106,6 +106,8 @@ aggressive_expanding_universe = True
 # same candle as a change in price zone
 # instead of just previous candle close
 # and current candle close as the signal
+# apply it only to 3ema at the moment to
+# avoid false positive in larger periods
 flexible_price_zone_change = True
 
 # filtering for sma_reversion_setup()
@@ -522,7 +524,8 @@ def price_zone_change(symbol, boundary, direction, latest_candles):
         if latest_candles[0][4] < previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1][4] > ema_data[boundary]:
             return True
-        elif flexible_price_zone_change and latest_candles[1][1] < ema_data[boundary] \
+        elif flexible_price_zone_change and boundary == 'ema3' \
+        and latest_candles[1][1] < ema_data[boundary] \
         and latest_candles[1][4] > ema_data[boundary]:
             return True
         else:
@@ -532,7 +535,8 @@ def price_zone_change(symbol, boundary, direction, latest_candles):
         if latest_candles[0][4] > previous_emas_for_symbols[symbol][boundary] \
         and latest_candles[1][4] < ema_data[boundary]:
             return True
-        elif flexible_price_zone_change and latest_candles[1][1] > ema_data[boundary] \
+        elif flexible_price_zone_change and boundary == 'ema3' \
+        and latest_candles[1][1] > ema_data[boundary] \
         and latest_candles[1][4] < ema_data[boundary]:
             return True
         else:
