@@ -62,7 +62,7 @@ enable_remote_instruction = True
 remote_instruction_url = \
 'https://gist.githubusercontent.com/kensoh/efe3bbebdc16b2488d2d33de352426a9/raw'
 # below for internal use, don't touch
-remote_enable_auto_trading = True
+remote_enable_auto_trading = False
 
 # reduce terminal size to fit output
 resize_terminal_window = True
@@ -557,11 +557,7 @@ def ema_rejection_setup(symbol):
 
     current_trend_bias = get_current_trend(symbol)
 
-    latest_candles = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
-    if latest_candles is not None and len(latest_candles) == 3:
-        if latest_candles[0][0] > latest_candles[-1][0]:
-            latest_candles = latest_candles[::-1]
+    global latest_candles
 
     if price_zone_change(symbol, 'ema13', 'ABOVE', latest_candles) \
     and (current_trend_bias == 'BULLISH'):
@@ -620,11 +616,7 @@ def ema_breakout_setup(symbol):
     ema_data = current_emas_for_symbols[symbol]
     emas_are_diverging = check_diverging_emas(ema_data, previous_emas_for_symbols[symbol]) 
 
-    latest_candles = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
-    if latest_candles is not None and len(latest_candles) == 3:
-        if latest_candles[0][0] > latest_candles[-1][0]:
-            latest_candles = latest_candles[::-1]
+    global latest_candles
 
     close_above_78ema = (latest_candles[1][4] > ema_data['ema78'])
     close_below_78ema = (latest_candles[1][4] < ema_data['ema78'])
@@ -674,11 +666,7 @@ def momentum_count(symbol):
     # - pass escape velocity
     # - entering into space
 
-    latest_candles = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
-    if latest_candles is not None and len(latest_candles) == 3:
-        if latest_candles[0][0] > latest_candles[-1][0]:
-            latest_candles = latest_candles[::-1]
+    global latest_candles
 
     # initialise to 0 on first run for the symbol
     global total_continuous_candles
@@ -818,11 +806,7 @@ def sma_reversion_setup(symbol):
     # because the market might be making a trending move.
     global have_breakout_loss_recently
 
-    latest_candles = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
-    if latest_candles is not None and len(latest_candles) == 3:
-        if latest_candles[0][0] > latest_candles[-1][0]:
-            latest_candles = latest_candles[::-1]
+    global latest_candles
 
     if latest_candles[0][4] < previous_bollinger_for_symbols[symbol]['upper'] and \
     latest_candles[1][4] > current_bollinger_for_symbols[symbol]['upper']:
@@ -1041,11 +1025,7 @@ def key_levels_setup(symbol):
     key_levels_value_for_symbols[symbol] = key_line
     return 'WAIT'
 
-    latest_candles = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
-    if latest_candles is not None and len(latest_candles) == 3:
-        if latest_candles[0][0] > latest_candles[-1][0]:
-            latest_candles = latest_candles[::-1]
+    global latest_candles
 
     if latest_candles[0][4] < key_line and latest_candles[1][4] > key_line:
         key_levels_setup_signal = 'BUY'
@@ -1067,11 +1047,7 @@ def price_near_key_level(symbol):
     # chance of whipsaw around it from bull-bear fights
 
     global key_levels_value_for_symbols
-    latest_candles = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
-    if latest_candles is not None and len(latest_candles) == 3:
-        if latest_candles[0][0] > latest_candles[-1][0]:
-            latest_candles = latest_candles[::-1]
+    global latest_candles
 
     if abs(latest_candles[1][4] - key_levels_value_for_symbols[symbol]) < \
     (0.5 * default_stop_loss_pips):
@@ -1091,11 +1067,7 @@ def previous_candle_has_tail(symbol, direction):
     # define threshold to be considered a tail
     tail_threshold = 0.5 # ie at halfway point
 
-    latest_candles = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
-    if latest_candles is not None and len(latest_candles) == 3:
-        if latest_candles[0][0] > latest_candles[-1][0]:
-            latest_candles = latest_candles[::-1]
+    global latest_candles
 
     candle_open = latest_candles[1][1]
     candle_high = latest_candles[1][2]
@@ -1732,6 +1704,15 @@ try:
             current_entry_bucket <= last_emas_checked_bucket:
                 last_entry_checked_bucket = current_entry_bucket
 
+                # fetch latest candles = previous previous closed candle,
+                # previous closed candle, and current unclosed candle
+                # to be used in various functions in this section
+                latest_candles = mt5.copy_rates_from_pos(symbol, \
+                    trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
+                if latest_candles is not None and len(latest_candles) == 3:
+                    if latest_candles[0][0] > latest_candles[-1][0]:
+                        latest_candles = latest_candles[::-1]
+
                 # counting for momentum candles before if block because
                 # the counting should continue even with open position
                 momentum_count(default_trade_symbol)
@@ -1844,12 +1825,13 @@ try:
                     # independently for potential granular control of the setups
                     # if no need for customisation can define at the top in future
 
-                    # check if price is nearby key level where choppiness is more likely
-                    # and use that as a filter against opening trades to avoid whipsaw
                     # run the key line detection here instead of at the end for first run
                     # otherwise it will not detect on initial candle from the missing data
                     if symbol not in key_levels_value_for_symbols:
                         key_levels_setup(default_trade_symbol)
+
+                    # check if price is nearby key level where choppiness is more likely
+                    # and use that as a filter against opening trades to avoid whipsaw
                     market_in_potential_whipsaw_range = price_near_key_level(default_trade_symbol)
 
                     # first, check mean reversion setup to avoid entering extremes
