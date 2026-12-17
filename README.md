@@ -2,7 +2,7 @@
 
 This repo is an intraday risk engine to assist with risk management for my discretionary manual trading. The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to communicate with MetaTrader 5 running on my MacBook through Wine wrapper. You can see the source code for the risk engine at [risk_engine.py](https://github.com/street13capital/mt5_mac/blob/main/risk_engine.py) together with its various parameters.
 
-**VERY IMPORTANT** - experimental auto trading is enabled and under testing. Set enable_auto_trade_entry_testing and enable_auto_trade_place_trades to False before trying the risk engine, or it'll trade BTCUSD for real.
+**VERY IMPORTANT** - experimental auto trading is enabled and under testing. Set enable_auto_trade_entry_testing and enable_auto_trade_place_trades to False before trying the risk engine, or it'll trade BTCUSD live.
 
 ### Features of the risk engine
 
