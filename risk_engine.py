@@ -405,7 +405,6 @@ weekly_peak_balance = None
 last_printout_time = 0
 force_subloop_refresh = False
 force_refresh_msg = ''
-key_levels_details = ''
 signal_to_execute = ''
 
 def flatten_all_positions(symbol=None):
@@ -1007,7 +1006,8 @@ def get_key_levels(df_clean):
                 key_line = lower_line
                 break
 
-    return trend_bias, latest_price, key_line, shortlisted_lines_coefficients
+    # return trend_bias, latest_price, key_line, shortlisted_lines_coefficients
+    return key_line
 
 def linear_regression_line(clusters):
     # return best fit point from a list of points
@@ -1032,13 +1032,14 @@ def key_levels_setup(symbol):
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 288)
     closed_candles = pd.DataFrame([c[4] for c in candles_in_scope[:-1]])
     closed_candles.columns = ['Close']
-    key_levels_bias, latest_close, key_line, key_levels = get_key_levels(closed_candles)
+    key_line = get_key_levels(closed_candles)
 
     # this setup has no edge but its output could be useful as filter
     # or some other filter could be added to it to produce an edge
-    # printing its output for the time being to gauge usefulness
-    global key_levels_details
-    key_levels_details = str(key_line)
+    # just store the output which is the key level now and exit
+    global key_levels_value_for_symbols
+    key_levels_value_for_symbols[symbol] = key_line
+    return 'WAIT'
 
     latest_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
@@ -1059,6 +1060,24 @@ def key_levels_setup(symbol):
         return key_levels_setup_signal
     else:
         return 'WAIT'
+
+def price_near_key_level(symbol):
+    # detect if price is closeby to key level
+    # to avoid opening new position due to higher
+    # chance of whipsaw around it from bull-bear fights
+
+    global key_levels_value_for_symbols
+    latest_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
+    if latest_candles is not None and len(latest_candles) == 3:
+        if latest_candles[0][0] > latest_candles[-1][0]:
+            latest_candles = latest_candles[::-1]
+
+    if abs(latest_candles[1][4] - key_levels_value_for_symbols[symbol]) < \
+    (0.5 * default_stop_loss_pips):
+        return True
+    else:
+        return False
 
 def previous_candle_has_tail(symbol, direction):
     # to detect rejection in the smaller timeframe
@@ -1271,7 +1290,7 @@ if platform.system() == 'Darwin':
         if display_trend_bias:
             terminal_rows += 1
         if show_auto_trade_debug_info:
-            terminal_rows += 9
+            terminal_rows += 10
         original_term_size = os.get_terminal_size()
         sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
         sys.stdout.flush()
@@ -1355,6 +1374,9 @@ total_ema_continuous_candles = {}
 current_bollinger_for_symbols = {}
 previous_bollinger_for_symbols = {}
 
+# store the current key level for different symbols
+key_levels_value_for_symbols = {}
+
 # store the latest auto trade setup for various symbols
 latest_trade_for_symbols = {}
 
@@ -1395,12 +1417,12 @@ try:
                     current_bollinger_for_symbols[default_trade_symbol]['lower']
 
                 # then make parameter adjustments base on price range now
-                if current_price_range >= 4 * timeframe_multiplier * \
+                if current_price_range > 4.0 * timeframe_multiplier * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     volatile_markets = True
                     very_quiet_markets = False
                     trade_range_multiplier = 1.8
-                elif current_price_range <= 1.0 * timeframe_multiplier * \
+                elif current_price_range < 1.0 * timeframe_multiplier * \
                 watchlist_symbols_baseline[selected_trade_symbol][2]:
                     very_quiet_markets = True
                     volatile_markets = False
@@ -1533,7 +1555,7 @@ try:
             if display_trend_bias:
                 current_trend_bias = get_current_trend(default_trade_symbol)
                 trend_bias_text = '\nBias:    ' + current_trend_bias + '\n'
-                if show_auto_trade_debug_info:
+                if show_auto_trade_debug_info and enable_auto_trade_entry_testing:
                     if default_trade_symbol not in total_continuous_candles:
                         total_continuous_candles[default_trade_symbol] = 0
                     if default_trade_symbol not in total_ema_continuous_candles:
@@ -1553,6 +1575,10 @@ try:
                         volatility_description_text = 'Quiet'
                     else:
                         volatility_description_text = 'Normal'
+                    if default_trade_symbol in key_levels_value_for_symbols:
+                        key_levels_text = str(key_levels_value_for_symbols[default_trade_symbol])
+                    else:
+                        key_levels_text = '-'
                     snooze_minutes_left = max(0, \
                         round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
                     if remote_enable_auto_trading:
@@ -1565,14 +1591,14 @@ try:
                     replace('EMA ', '').replace('SMA ', '') + \
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  ' + str(total_continuous_candles[default_trade_symbol]) + \
-                    ' | ' + str(ema_continous_candles_count) + '\n' + 'Breakout loss:   ' + \
+                    ', ' + str(ema_continous_candles_count) + '\n' + 'Breakout loss:   ' + \
                     str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Reverse signal:  ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
-                    'Key level:       ' + key_levels_details + '\n' + \
+                    'Key level:       ' + key_levels_text + '\n' + \
                     engine_remotely_disabled_text
                     # '3EMA:  ' + \
                     # f'{current_emas_for_symbols[default_trade_symbol]['ema3']:.2f}' + '\n' + \
@@ -1817,6 +1843,11 @@ try:
                     # signal_to_execute and entry_cut_loss_multiplier are defined
                     # independently for potential granular control of the setups
                     # if no need for customisation can define at the top in future
+
+                    # check if price is nearby key level where choppiness is more likely
+                    # and use that as a filter against opening trades to avoid whipsaw
+                    market_in_potential_whipsaw_range = price_near_key_level(default_trade_symbol)
+
                     # first, check mean reversion setup to avoid entering extremes
                     # trade_entry_signal = sma_reversion_setup(default_trade_symbol)
                     trade_entry_signal = 'WAIT' # this setup expectancy is bad, disable
@@ -1828,7 +1859,8 @@ try:
                         # second, check for momentum using momentum_setup() for signal
                         # this setup detects a strong directional trend to trade it
                         trade_entry_signal = momentum_setup(default_trade_symbol)
-                        if previous_candle_has_tail(default_trade_symbol, trade_entry_signal):
+                        if market_in_potential_whipsaw_range or \
+                        previous_candle_has_tail(default_trade_symbol, trade_entry_signal):
                             trade_entry_signal = 'WAIT'
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
@@ -1838,7 +1870,8 @@ try:
                             # third, check the smaller period ema_breakout_setup() for signal
                             # this setup detects trend continuation post ema_rejection_setup()
                             trade_entry_signal = ema_breakout_setup(default_trade_symbol)
-                            if previous_candle_has_tail(default_trade_symbol, trade_entry_signal):
+                            if market_in_potential_whipsaw_range or \
+                            previous_candle_has_tail(default_trade_symbol, trade_entry_signal):
                                 trade_entry_signal = 'WAIT'
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
@@ -1849,7 +1882,8 @@ try:
                                 # fourth, check bigger period ema_rejection_setup() for signal
                                 # this setup detects the start of a new trend or continuation
                                 trade_entry_signal = ema_rejection_setup(default_trade_symbol)
-                                if previous_candle_has_tail(default_trade_symbol, \
+                                if market_in_potential_whipsaw_range or \
+                                previous_candle_has_tail(default_trade_symbol, \
                                 trade_entry_signal):
                                     trade_entry_signal = 'WAIT'
                                 if trade_entry_signal != 'WAIT':
@@ -1924,6 +1958,8 @@ try:
                 # this setup has no edge but maybe its output
                 # can be used as filter for other in-use setups
                 # do call here after above trade signal and entry
+                # to not add delay to above critical processes
+                # lagging 1 cycle is ok for key line value
                 key_levels_setup(default_trade_symbol)
 
                 # at every timeframe period check for remote instruction
