@@ -27,6 +27,7 @@ if platform.system() == 'Darwin':
     import tty
 elif platform.system() == 'Windows':
     import MetaTrader5 as mt5
+    import msvcrt
 else:
     print('Unknown OS detected - ' + platform.system())
     quit()
@@ -1957,12 +1958,20 @@ try:
         # 12) handle pre-defined keys to place or close trades
         # will wait up to polling_period_in_sec delay but
         # immediately execute on keypress detected
-        # disable key inputs for Windows as it uses a different
-        # approach using msvcrt package to read keys without Enter
-        if enable_keys_to_trade and platform.system() == 'Darwin':
-            key_ready, _, _ = select.select([sys.stdin], [], [], polling_period_in_sec)
+        if enable_keys_to_trade:
+            if platform.system() == 'Darwin':
+                key_ready, _, _ = select.select([sys.stdin], [], [], polling_period_in_sec)
+            elif platform.system() == 'Windows':
+                key_ready = msvcrt.kbhit()
+            else:
+                key_ready = False
+
             if key_ready:
-                key_pressed = sys.stdin.read(1).lower()
+                if platform.system() == 'Darwin':
+                    key_pressed = sys.stdin.read(1).lower()
+                elif platform.system() == 'Windows':
+                    key_pressed = msvcrt.getch().decode().lower()
+
                 lot_size = next_trade_size 
 
                 if key_pressed == 'x':
@@ -2123,6 +2132,11 @@ try:
                         protective_stop = True
                         profit_stop = True
                         print('[TRAILING STOPS ON]')
+
+            # need to explicitly delay for Windows because input system
+            # does not pause to read input up until certain duration
+            if platform.system() == 'Windows':
+                time.sleep(polling_period_in_sec)
 
         else: 
             # delay anyway avoid useless computation cycles
