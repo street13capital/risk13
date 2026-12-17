@@ -55,14 +55,14 @@ total_trading_sessions = 4
 # this allows risk engine to be run and controlled remotely
 # provide instruction RUN = run, PAUSE = pause (no STOP)
 # set this flag to enable or disable remote control
-enable_remote_instruction = True
+enable_remote_instruction = False
 
 # set this URL to a webpage you control and can edit
 # for example a GitHub gist using this URL format
 remote_instruction_url = \
 'https://gist.githubusercontent.com/kensoh/efe3bbebdc16b2488d2d33de352426a9/raw'
 # below for internal use, don't touch
-remote_enable_auto_trading = False
+remote_enable_auto_trading = True
 
 # reduce terminal size to fit output
 resize_terminal_window = True
@@ -805,7 +805,6 @@ def sma_reversion_setup(symbol):
     # don't go and commit more money into the second trade,
     # because the market might be making a trending move.
     global have_breakout_loss_recently
-
     global latest_candles
 
     if latest_candles[0][4] < previous_bollinger_for_symbols[symbol]['upper'] and \
