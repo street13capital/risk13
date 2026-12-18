@@ -1050,7 +1050,7 @@ def price_near_key_level(symbol):
     global latest_candles
 
     if abs(latest_candles[1][4] - key_levels_value_for_symbols[symbol]) < \
-    (0.5 * default_stop_loss_pips):
+    (0.618 * default_stop_loss_pips):
         return True
     else:
         return False
@@ -1069,42 +1069,45 @@ def previous_candle_has_tail(symbol, direction):
 
     global latest_candles
 
-    candle_open = latest_candles[1][1]
-    candle_high = latest_candles[1][2]
-    candle_low = latest_candles[1][3]
-    candle_close = latest_candles[1][4]
+    # first check previous previous closed candle
+    # second check immediate previous closed candle
+    for n in range(2):
+        candle_open = latest_candles[n][1]
+        candle_high = latest_candles[n][2]
+        candle_low = latest_candles[n][3]
+        candle_close = latest_candles[n][4]
 
-    if direction == 'BUY':
-        # green candle with tail on top and no longer tail below
-        if candle_high > candle_close >= candle_open:
-            candle_open_high_range = candle_high - candle_open
-            if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
-            and (candle_high - candle_close) > (candle_open - candle_low):
-                return True
+        if direction == 'BUY':
+            # green candle with tail on top and no longer tail below
+            if candle_high > candle_close >= candle_open:
+                candle_open_high_range = candle_high - candle_open
+                if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
+                and (candle_high - candle_close) > (candle_open - candle_low):
+                    return True
 
-        # red candle with tail on top and no longer tail below
-        elif candle_high > candle_open > candle_close:
-            candle_close_high_range = candle_high - candle_close
-            if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
-            and (candle_high - candle_open) > (candle_close - candle_low):
-                return True
+            # red candle with tail on top and no longer tail below
+            elif candle_high > candle_open > candle_close:
+                candle_close_high_range = candle_high - candle_close
+                if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
+                and (candle_high - candle_open) > (candle_close - candle_low):
+                    return True
 
-    elif direction == 'SELL':
-        # red candle with tail below and no longer tail above
-        if candle_low < candle_close <= candle_open:
-            candle_open_low_range = candle_open - candle_low
-            if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
-            and (candle_close - candle_low) > (candle_high - candle_open):
-                return True
+        elif direction == 'SELL':
+            # red candle with tail below and no longer tail above
+            if candle_low < candle_close <= candle_open:
+                candle_open_low_range = candle_open - candle_low
+                if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
+                and (candle_close - candle_low) > (candle_high - candle_open):
+                    return True
 
-        # green candle with tail below and no longer tail above
-        elif candle_low < candle_open < candle_close:
-            candle_close_low_range = candle_close - candle_low
-            if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
-            and (candle_open - candle_low) > (candle_high - candle_close):
-                return True
+            # green candle with tail below and no longer tail above
+            elif candle_low < candle_open < candle_close:
+                candle_close_low_range = candle_close - candle_low
+                if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
+                and (candle_open - candle_low) > (candle_high - candle_close):
+                    return True
 
-    # repeat same test at higher threshold combined with
+    # third check at higher threshold combined with
     # breaking 2 standard deviation in previous close
     tail_threshold = 0.7 # ie 0.667 with 5% extra buffer
 
