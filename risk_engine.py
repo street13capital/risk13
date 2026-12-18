@@ -390,6 +390,9 @@ polling_period_in_sec = 0.050
 # data file to store capital peaks
 risk_data_file = 'risk_engine.txt'
 
+# data file to store market state
+market_state_file = 'market_state.txt'
+
 # log intraday equity for viewing
 log_intraday_equity = True
 
@@ -1300,6 +1303,7 @@ trading_hours_per_session = total_trading_hours / total_trading_sessions
 # 2) set peak balance from data file or reset balance
 # reset if UTC time starts a new day, ie Singapore time 8am
 # that is a good reset time at the start of Asia time zone
+# then restore market state values from market state file
 current_date = datetime.now(timezone.utc).strftime('%Y-%m-%d')
 last_saved_date = None # handle main loop reference for fresh init
 if os.path.exists(risk_data_file):
@@ -1322,6 +1326,40 @@ else:
         f.write(f'{current_date},{daily_peak_balance:.2f},'
             f'{weekly_peak_balance:.2f},{capital_park_in_bank:.2f}')
 
+# store continous candlesticks count for momentum setup
+# define these variables here because they are needed here
+total_continuous_candles = {}
+total_ema_continuous_candles = {}
+
+if os.path.exists(market_state_file): 
+    with open(market_state_file, 'r') as f:
+        auto_trade_reverse_signals_state, \
+        symbol_consecutive_losses_state, \
+        have_breakout_loss_recently_state, \
+        symbol_snooze_time_state, \
+        auto_trade_snooze_seed_delay_state, \
+        total_continuous_candles_text_state, \
+        total_ema_continuous_candles_text_state = f.read().strip().split(',')
+
+        if auto_trade_reverse_signals_state == 'True':
+            auto_trade_reverse_signals[selected_trade_symbol] = True
+        elif auto_trade_reverse_signals_state == 'False':
+            auto_trade_reverse_signals[selected_trade_symbol] = False
+        symbol_consecutive_losses[selected_trade_symbol] = int(symbol_consecutive_losses_state)
+        if have_breakout_loss_recently_state == 'True':
+            have_breakout_loss_recently[selected_trade_symbol] = True
+        elif have_breakout_loss_recently_state == 'False':
+            have_breakout_loss_recently[selected_trade_symbol] = False
+        symbol_snooze_time[selected_trade_symbol] = float(symbol_snooze_time_state) 
+        auto_trade_snooze_seed_delay[selected_trade_symbol] = \
+            float(auto_trade_snooze_seed_delay_state)
+        total_continuous_candles[default_trade_symbol] = int(total_continuous_candles_text_state)
+        if total_ema_continuous_candles_text_state == 'NULL':
+            pass
+        else:
+            total_ema_continuous_candles[default_trade_symbol] = \
+                int(total_ema_continuous_candles_text_state)
+ 
 # start equity curve background process before entering loop
 if display_equity_curve:
     subprocess.Popen(
@@ -1340,13 +1378,6 @@ last_emas_checked_bucket = -1
 # store previous EMAs to check if diverging or converging
 current_emas_for_symbols = {}
 previous_emas_for_symbols = {}
-
-# store continous candlesticks count for momentum setup
-total_continuous_candles = {}
-total_ema_continuous_candles = {}
-# for state continuity when restarting new engine version
-# total_continuous_candles['BTCUSD'] = 0
-# total_ema_continuous_candles['BTCUSD'] = 0
 
 # store the previous and current bollinger band values
 current_bollinger_for_symbols = {}
@@ -2163,4 +2194,29 @@ finally:
         sys.stdout.write(f'\x1b[8;{original_term_size.lines};{original_term_size.columns}t')
         sys.stdout.flush()        
     mt5.shutdown()
+
+    # store market state for continuity on restarting engine
+    # for eg when upgrading to a new version of risk engine
+    # otherwise will either lose state or need to manually
+    # edit risk engine script with the various variables
+    if default_trade_symbol in total_continuous_candles:
+        total_continuous_candles_text = str(total_continuous_candles[default_trade_symbol])
+    else:
+        # store this as 0 if uninitialised
+        total_continuous_candles_text = '0'
+    if default_trade_symbol in total_ema_continuous_candles:
+        total_ema_continuous_candles_text = str(total_ema_continuous_candles[default_trade_symbol])
+    else:
+        # need to store as NULL because this state need
+        # to differentiate between uninitialised and 0
+        total_ema_continuous_candles_text = 'NULL'
+
+    with open(market_state_file, 'w') as f:
+        f.write(str(auto_trade_reverse_signals[selected_trade_symbol]) + ',' + \
+                str(symbol_consecutive_losses[selected_trade_symbol]) + ',' + \
+                str(have_breakout_loss_recently[selected_trade_symbol]) + ',' + \
+                str(symbol_snooze_time[selected_trade_symbol]) + ',' + \
+                str(auto_trade_snooze_seed_delay[selected_trade_symbol]) + ',' + \
+                total_continuous_candles_text + ',' + \
+                total_ema_continuous_candles_text)
 
