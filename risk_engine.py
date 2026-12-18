@@ -287,9 +287,9 @@ trade_position_open = [False] * len(watchlist_symbols)
 account_balance_history = [[] for _ in range(len(watchlist_symbols))]
 symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
-have_breakout_loss_recently = [False] * len(watchlist_symbols)
-symbol_consecutive_losses = [0] * len(watchlist_symbols)
-auto_trade_reverse_signals = [True] * len(watchlist_symbols)
+have_breakout_loss_recently  = [False] * len(watchlist_symbols)
+symbol_consecutive_losses    = [0] * len(watchlist_symbols)
+auto_trade_reverse_signals   = [True] * len(watchlist_symbols)
 auto_trade_snooze_seed_delay = [4800 * timeframe_multiplier] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
@@ -1341,6 +1341,8 @@ previous_emas_for_symbols = {}
 # store continous candlesticks count for momentum setup
 total_continuous_candles = {}
 total_ema_continuous_candles = {}
+# total_continuous_candles['BTCUSD'] = 0
+# total_ema_continuous_candles['BTCUSD'] = 0
 
 # store the previous and current bollinger band values
 current_bollinger_for_symbols = {}
@@ -1707,7 +1709,7 @@ try:
                 # fetch latest candles = previous previous closed candle,
                 # previous closed candle, and current unclosed candle
                 # to be used in various functions in this section
-                latest_candles = mt5.copy_rates_from_pos(symbol, \
+                latest_candles = mt5.copy_rates_from_pos(default_trade_symbol, \
                     trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
                 if latest_candles is not None and len(latest_candles) == 3:
                     if latest_candles[0][0] > latest_candles[-1][0]:
