@@ -287,10 +287,10 @@ trade_position_open = [False] * len(watchlist_symbols)
 account_balance_history = [[] for _ in range(len(watchlist_symbols))]
 symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
-have_breakout_loss_recently  = [False] * len(watchlist_symbols)
-symbol_consecutive_losses    = [0] * len(watchlist_symbols)
-auto_trade_reverse_signals   = [True] * len(watchlist_symbols)
-auto_trade_snooze_seed_delay = [4800 * timeframe_multiplier] * len(watchlist_symbols)
+have_breakout_loss_recently  =  [False] * len(watchlist_symbols)
+symbol_consecutive_losses    =  [0] * len(watchlist_symbols)
+auto_trade_reverse_signals   =  [True] * len(watchlist_symbols)
+auto_trade_snooze_seed_delay =  [4800 * timeframe_multiplier] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -1341,6 +1341,7 @@ previous_emas_for_symbols = {}
 # store continous candlesticks count for momentum setup
 total_continuous_candles = {}
 total_ema_continuous_candles = {}
+# for state continuity when restarting new engine version
 # total_continuous_candles['BTCUSD'] = 0
 # total_ema_continuous_candles['BTCUSD'] = 0
 
@@ -1941,7 +1942,8 @@ try:
                             writer = csv.writer(f)
                             writer.writerow([(datetime.now(timezone.utc) + \
                             timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),
-                            trade_entry_signal,signal_to_execute])
+                            trade_entry_signal,signal_to_execute,
+                            latest_trade_for_symbols[default_trade_symbol]])
 
                 # this setup has no edge but maybe its output
                 # can be used as filter for other in-use setups
