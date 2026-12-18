@@ -37,7 +37,7 @@ else:
 # light trading option to trade 1/2 size
 # for testing and developing of engine
 # micro trading will override this
-light_trading_enabled = True
+light_trading_enabled = False
 
 # micro trading option to trade 1/10 size
 # for testing and development of engine
