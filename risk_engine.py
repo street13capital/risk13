@@ -1408,7 +1408,8 @@ if os.path.exists(market_state_file):
         symbol_snooze_time_state, \
         auto_trade_snooze_seed_delay_state, \
         total_continuous_candles_text_state, \
-        total_ema_continuous_candles_text_state = f.read().strip().split(',')
+        total_ema_continuous_candles_text_state, \
+        light_trading_enabled_state = f.read().strip().split(',')
 
         if auto_trade_reverse_signals_state == 'True':
             auto_trade_reverse_signals[selected_trade_symbol] = True
@@ -1428,7 +1429,17 @@ if os.path.exists(market_state_file):
         else:
             total_ema_continuous_candles[default_trade_symbol] = \
                 int(total_ema_continuous_candles_text_state)
- 
+        if light_trading_enabled_state == 'True':
+            if not light_trading_enabled:
+                light_trading_enabled = True
+                trade_risk_percentage /= 2
+                trade_size_constant /= 2
+        elif light_trading_enabled_state == 'False':
+            if light_trading_enabled:
+                light_trading_enabled = False
+                trade_risk_percentage *= 2
+                trade_size_constant *= 2
+
 # start equity curve background process before entering loop
 if display_equity_curve:
     subprocess.Popen(
@@ -2305,5 +2316,5 @@ finally:
                 str(symbol_snooze_time[selected_trade_symbol]) + ',' + \
                 str(auto_trade_snooze_seed_delay[selected_trade_symbol]) + ',' + \
                 total_continuous_candles_text + ',' + \
-                total_ema_continuous_candles_text)
-
+                total_ema_continuous_candles_text + ',' + \
+                str(light_trading_enabled))
