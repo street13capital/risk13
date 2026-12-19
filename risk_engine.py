@@ -90,6 +90,14 @@ enable_auto_trade_place_trades = True
 # whether to log auto entry signals
 log_auto_trade_signals = True
 
+# automated dynamic light trading option
+# wins and losses tend to cluster vs silos
+# depending on prevailing market conditions
+auto_dynamic_light_trading = True
+if auto_dynamic_light_trading:
+    # override to False if option on
+    light_trading_enabled = False
+
 # including heuristics to flip strategy
 # when there are consecutive trade losses
 # defined by heuristics lookback number
@@ -1192,6 +1200,35 @@ def previous_candle_is_risky(symbol, direction):
 
     return False 
 
+def flip_light_trading_mode():
+    # function to flip light trading on or off
+    # and update the various affected parameters
+    global account, capital_park_in_bank
+    global light_trading_enabled, trade_size_constant, next_trade_size
+    global trade_risk_percentage, daily_risk_percentage, weekly_risk_percentage
+
+    if light_trading_enabled:
+        # enabled --> disabled
+        light_trading_enabled = False 
+        trade_risk_percentage *= 2
+        daily_risk_percentage *= 2
+        weekly_risk_percentage *= 2
+        trade_size_constant *= 2
+    else:
+        # disabled --> enabled
+        light_trading_enabled = True
+        trade_risk_percentage /= 2
+        daily_risk_percentage /= 2
+        weekly_risk_percentage /= 2
+        trade_size_constant /= 2
+
+    next_trade_size = trade_size_constant * (account.equity + capital_park_in_bank)
+    # USTEC minimum trade size is 0.1 so sending 0.X1 will be rejected
+    if default_trade_symbol != 'USTEC':
+        next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
+    else:
+        next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.1')))
+
 def valid_trading_window(symbol):
     # helper function to avoid placing trades
     # when exchanges and symbols are closed
@@ -1305,7 +1342,7 @@ if platform.system() == 'Darwin':
         if display_trend_bias:
             terminal_rows += 1
         if show_auto_trade_debug_info:
-            terminal_rows += 10
+            terminal_rows += 11
         original_term_size = os.get_terminal_size()
         sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
         sys.stdout.flush()
@@ -1643,6 +1680,7 @@ try:
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Reverse signal:  ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
+                    'Light trading:   ' + str(light_trading_enabled) + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     'Key level:       ' + key_levels_text + '\n' + \
                     engine_remotely_disabled_text
@@ -1803,6 +1841,22 @@ try:
                         account_balance_history[selected_trade_symbol].append(account.balance)
                         closed_trade_pnl = account_balance_history[selected_trade_symbol][-1] \
                             - account_balance_history[selected_trade_symbol][-2]
+
+                        # switch to and stay on light trading on a loss and revert to
+                        # normal sizing on a win because wins and losses tend to cluster
+                        # depending on the prevailing market conditions and trading approach
+                        # this would minimise losses on losing streaks while reverting to
+                        # normal sizing on winning to get asymmetrical risk-adjusted return
+                        if auto_dynamic_light_trading:
+                            if closed_trade_pnl < 0:
+                                if not light_trading_enabled:
+                                    flip_light_trading_mode()
+                            elif closed_trade_pnl > 0:
+                                if light_trading_enabled:
+                                    flip_light_trading_mode()
+                            else:
+                                # breakeven retain status quo
+                                pass
 
                         # evaluate flipping and snoozing only for ema_rejection_setup()
                         # and key_levels_setup() because both are based on same concept
