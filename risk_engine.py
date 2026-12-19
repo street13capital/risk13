@@ -21,7 +21,7 @@ from threading import Thread
 risk_engine_latest_version_url = \
     'https://raw.githubusercontent.com/street13capital/risk13/master/risk_engine.py'
 if len(sys.argv) > 1 and sys.argv[1] == '-update':
-    if urllib.request.urlretrieve(risk_engine_latest_version_url, 'risk_engine.py')
+    if urllib.request.urlretrieve(risk_engine_latest_version_url, 'risk_engine.py'):
         print('Latest version of risk engine downloaded')
     else:
         print('Issue encountered downloading risk engine')
