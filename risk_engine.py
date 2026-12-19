@@ -66,6 +66,8 @@ total_trading_sessions = 4
 # this allows risk engine to be run and controlled remotely
 # provide instruction RUN = run, PAUSE = pause (no STOP)
 # set this flag to enable or disable remote control
+# disable by default to avoid small overhead (non-blocking)
+# at each period interval to read from GitHub website
 enable_remote_instruction = False
 
 # set this URL to a webpage you control and can edit
@@ -136,10 +138,10 @@ momentum_ema_candles_threshold = 6
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
 # when sending failed orders repeatedly
-account_autotrade_minimum_balance = 5
+account_autotrade_minimum_balance = 10
 
-# need below override to run that code block and
-# distributed daily risk to avoid deep drawdown
+# need below override to run auto-trading code block and
+# enable distributed daily risk to avoid deep drawdown
 if enable_auto_trade_place_trades:
     enable_auto_trade_entry_testing = True
     distributed_daily_risk = True
@@ -175,8 +177,8 @@ disable_adding_trades = True
 # cut at fraction of trade risk instead
 # as price hit -0.382R before +0.382R
 # so it might mean the bias is wrong
-# normally this exits prematurely
-# so it's not a good idea to use
+# normally this exits prematurely,
+# so not a good idea to enable
 enable_tight_cut_loss = False
 if enable_tight_cut_loss:
     cut_loss_multiplier = 0.382
@@ -297,10 +299,10 @@ trade_position_open = [False] * len(watchlist_symbols)
 account_balance_history = [[] for _ in range(len(watchlist_symbols))]
 symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
-have_breakout_loss_recently  =  [False] * len(watchlist_symbols)
-symbol_consecutive_losses    =  [0] * len(watchlist_symbols)
-auto_trade_reverse_signals   =  [True] * len(watchlist_symbols)
-auto_trade_snooze_seed_delay =  [4800 * timeframe_multiplier] * len(watchlist_symbols)
+have_breakout_loss_recently = [False] * len(watchlist_symbols)
+symbol_consecutive_losses = [0] * len(watchlist_symbols)
+auto_trade_reverse_signals = [True] * len(watchlist_symbols)
+auto_trade_snooze_seed_delay = [4800 * timeframe_multiplier] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -326,6 +328,8 @@ breakeven_cutout = -0.382
 # after hitting it and easing back down
 # before locking profits closing trade
 # if 1.0 too easily triggered with 1 tick.
+# disable by default because this easily
+# exits too early and prevent larger gains
 profit_stop = False
 profit_stop_percentage = 0.618
 profit_setting = [0.618, 0.786]
@@ -335,7 +339,7 @@ profit_setting = [0.618, 0.786]
 # similarly for +2.0R, +4.0R to lock profits,
 # trailing even tighter with 0.26R and 0.13R.
 # newly added +0.618R with 1.0R trailing stop
-# to cover gap from +0.382R BE stop to +1.0R
+# to cover gap between +0.382R BE stop to +1.0R
 protective_stop = True
 protective_setting = [(0.618, 1.00),
                       (1.000, 0.39),
@@ -404,7 +408,7 @@ risk_data_file = 'risk_engine.txt'
 market_state_file = 'market_state.txt'
 
 # log intraday equity for viewing
-log_intraday_equity = True
+log_intraday_equity = False
 
 # show equity curve on startup
 display_equity_curve = False
