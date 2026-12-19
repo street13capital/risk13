@@ -87,6 +87,9 @@ show_auto_trade_debug_info = True
 enable_auto_trade_entry_testing = True
 enable_auto_trade_place_trades = True
 
+# whether to log auto entry signals
+log_auto_trade_signals = True
+
 # including heuristics to flip strategy
 # when there are consecutive trade losses
 # defined by heuristics lookback number
@@ -816,9 +819,6 @@ def sma_reversion_setup(symbol):
     # exceeding universe limits
 
     # use heuristics to avoid potential consecutive losses
-    # by grouping this setup with ema_breakout_setup() loss,
-    # both setups big sharp moves attract the same traders.
-    # but this is disabled right now for ema_breakout_setup().
     # rationale here is if lose money on the counter trade,
     # don't go and commit more money into the second trade,
     # because the market might be making a trending move.
@@ -1077,13 +1077,14 @@ def previous_candle_is_risky(symbol, direction):
     # useful to avoid entering in larger timeframe
     # against developing potential trend reversal
     # also detects a big move already made, which
-    # increases chance of counter-reaction move
+    # increases chance of a counter-reaction move
 
     global latest_candles
 
     # before checking the candle tails, make the
     # easier test of whether a big move is made
-    # take candle high minus low to get range
+    # if there is big move, both directions tricky
+    # take candle high minus the low to get range
     previous_candle_range = latest_candles[1][2] - latest_candles[1][3]
 
     if volatile_markets:
@@ -1189,8 +1190,7 @@ def previous_candle_is_risky(symbol, direction):
             and (candle_open - candle_low) > (candle_high - candle_close):
                 return True
 
-    else:
-        return False 
+    return False 
 
 def valid_trading_window(symbol):
     # helper function to avoid placing trades
@@ -1321,7 +1321,7 @@ if platform.system() == 'Darwin':
 
     # below start command to not let laptop sleep
     # but allow display dim while still running
-    # for Windows VPS by default does not sleep
+    # for Windows VPS by default it doesn't sleep
     subprocess.Popen(
         ['caffeinate', '-i', '-w', str(os.getpid())],
         stdout=subprocess.DEVNULL,
@@ -1364,7 +1364,7 @@ else:
             f'{weekly_peak_balance:.2f},{capital_park_in_bank:.2f}')
 
 # store continous candlesticks count for momentum setup
-# define these variables here because they are needed here
+# define these variables here because they are needed
 total_continuous_candles = {}
 total_ema_continuous_candles = {}
 
@@ -1960,8 +1960,8 @@ try:
                                         signal_to_execute = trade_entry_signal
                                         entry_cut_loss_multiplier = 1.0
                                 elif False:
-                                    # this setup does not seem to have an edge, need
-                                    # additional filters and conditions before enabling
+                                    # disabled. this setup does not seem to have an edge,
+                                    # need additional filters and conditions before enabling
                                     # fifth, check horizontal key levels with key_levels_setup()
                                     # that setup detects price moving between key price levels
                                     trade_entry_signal = \
@@ -1983,7 +1983,7 @@ try:
                             else:
                                 current_risk_floor = daily_risk_floor
 
-                            # basic check on account balance if 2x of stop loss inc margin
+                            # basic check on account balance if 2x of stop loss (to inc margin)
                             # don't factor cut_loss_multiplier to get more conservative value
                             # use min amount fallback in account to prevent denial of service
                             # also use equity value to factor in other symbols losing positions
@@ -2009,12 +2009,13 @@ try:
                                         account.balance
                                 trade_position_open[selected_trade_symbol] = True
 
-                        with open('entry_signals.txt', mode='a', newline='') as f:
-                            writer = csv.writer(f)
-                            writer.writerow([(datetime.now(timezone.utc) + \
-                            timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),
-                            trade_entry_signal,signal_to_execute,
-                            latest_trade_for_symbols[default_trade_symbol]])
+                        if log_auto_trade_signals:
+                            with open('entry_signals.txt', mode='a', newline='') as f:
+                                writer = csv.writer(f)
+                                writer.writerow([(datetime.now(timezone.utc) + \
+                                timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),
+                                trade_entry_signal,signal_to_execute,
+                                latest_trade_for_symbols[default_trade_symbol]])
 
                 # this setup has no edge but maybe its output
                 # can be used as filter for other in-use setups
