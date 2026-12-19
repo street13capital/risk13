@@ -50,7 +50,7 @@ This repo is an intraday risk engine to assist with risk management for my discr
 |micro trading|option to trade at 1/10 size for testing and development|
 |light trading|option to trade at 1/2 size for testing and development|
 |anti-sleep|prevent laptop sleeping while running, display will go off|
-|update command|run with -update argument to download latest version|
+|easy update|run with -update argument to download latest version|
 
 ### Sample output of risk engine
 
