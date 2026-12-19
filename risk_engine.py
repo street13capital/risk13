@@ -1203,23 +1203,18 @@ def previous_candle_is_risky(symbol, direction):
 def flip_light_trading_mode():
     # function to flip light trading on or off
     # and update the various affected parameters
-    global account, capital_park_in_bank
     global light_trading_enabled, trade_size_constant, next_trade_size
-    global trade_risk_percentage, daily_risk_percentage, weekly_risk_percentage
+    global trade_risk_percentage, account, capital_park_in_bank
 
     if light_trading_enabled:
         # enabled --> disabled
         light_trading_enabled = False 
         trade_risk_percentage *= 2
-        daily_risk_percentage *= 2
-        weekly_risk_percentage *= 2
         trade_size_constant *= 2
     else:
         # disabled --> enabled
         light_trading_enabled = True
         trade_risk_percentage /= 2
-        daily_risk_percentage /= 2
-        weekly_risk_percentage /= 2
         trade_size_constant /= 2
 
     next_trade_size = trade_size_constant * (account.equity + capital_park_in_bank)
