@@ -17,6 +17,16 @@ import numpy as np
 import urllib.request
 from threading import Thread
 
+# check for -update command line argument to download latest version
+risk_engine_latest_version_url = \
+    'https://raw.githubusercontent.com/street13capital/risk13/master/risk_engine.py'
+if len(sys.argv) > 1 and sys.argv[1] == '-update':
+    if urllib.request.urlretrieve(risk_engine_latest_version_url, 'risk_engine.py')
+        print('Latest version of risk engine downloaded')
+    else:
+        print('Issue encountered downloading risk engine')
+    quit()
+
 # use correct MT5 package for OS
 if platform.system() == 'Darwin':
     import mt5_mac as mt5
