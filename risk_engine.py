@@ -1058,10 +1058,34 @@ def price_near_key_level(symbol):
     else:
         return False
 
-def previous_candle_has_tail(symbol, direction):
+def previous_candle_is_risky(symbol, direction):
     # to detect rejection in the smaller timeframe
     # useful to avoid entering in larger timeframe
     # against developing potential trend reversal
+    # also detects a big move already made, which
+    # increases chance of counter-reaction move
+
+    global latest_candles
+
+    # before checking the candle tails, make the
+    # easier test of whether a big move is made
+    # take candle high minus low to get range
+    previous_candle_range = latest_candles[1][2] - latest_candles[1][3]
+
+    if volatile_markets:
+        # if range is 2.5 times of the stop loss that would
+        # have been quite a move even in volatile markets
+        # base on volatile markets 1.8 x normal SL range
+        if previous_candle_range > (2.5 * default_stop_loss_pips):
+            return True
+    # elif very_quiet_markets:
+        # ignore quiet markets for now because volality
+        # can reasonably expand into normal range
+        # pass
+    # else:
+        # ignore normal markets for now because volality
+        # can reasonably expand into volatile range        
+        # pass
 
     # to override the global setting to prevent
     # skipping signal from sma_reversion_setup()
@@ -1070,8 +1094,7 @@ def previous_candle_has_tail(symbol, direction):
     # define threshold to be considered a tail
     tail_threshold = 0.5 # ie at halfway point
 
-    global latest_candles
-
+    # now check the candle tails for rejection
     # first check previous previous closed candle
     # second check immediate previous closed candle
     for n in range(2):
@@ -1883,7 +1906,7 @@ try:
                         # this setup detects a strong directional trend to trade it
                         trade_entry_signal = momentum_setup(default_trade_symbol)
                         if market_in_potential_whipsaw_range or \
-                        previous_candle_has_tail(default_trade_symbol, trade_entry_signal):
+                        previous_candle_is_risky(default_trade_symbol, trade_entry_signal):
                             trade_entry_signal = 'WAIT'
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
@@ -1894,7 +1917,7 @@ try:
                             # this setup detects trend continuation post ema_rejection_setup()
                             trade_entry_signal = ema_breakout_setup(default_trade_symbol)
                             if market_in_potential_whipsaw_range or \
-                            previous_candle_has_tail(default_trade_symbol, trade_entry_signal):
+                            previous_candle_is_risky(default_trade_symbol, trade_entry_signal):
                                 trade_entry_signal = 'WAIT'
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
@@ -1906,7 +1929,7 @@ try:
                                 # this setup detects the start of a new trend or continuation
                                 trade_entry_signal = ema_rejection_setup(default_trade_symbol)
                                 if market_in_potential_whipsaw_range or \
-                                previous_candle_has_tail(default_trade_symbol, \
+                                previous_candle_is_risky(default_trade_symbol, \
                                 trade_entry_signal):
                                     trade_entry_signal = 'WAIT'
                                 if trade_entry_signal != 'WAIT':
