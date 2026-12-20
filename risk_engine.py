@@ -1161,7 +1161,7 @@ def previous_candle_is_risky(symbol, direction):
         # might ignore normal markets because volality
         # can reasonably expand into volatile range
         # but have precedent of failed trade so
-        # adding a reasoable filter for now
+        # adding a reasonable filter for now
         # base on normal market SL range
         if previous_candle_range > (2.5 * default_stop_loss_pips):
             return True
