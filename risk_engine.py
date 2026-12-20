@@ -1746,6 +1746,11 @@ try:
                 last_saved_date = current_date
                 refresh_daily_peak_balance()
 
+                # this seed delay needs to be reset as well or it'll
+                # perpetually increase without any reset mechanism
+                auto_trade_snooze_seed_delay = \
+                    [4800 * timeframe_multiplier] * len(watchlist_symbols)
+
             if (account.balance + capital_park_in_bank) > daily_peak_balance:
                 daily_peak_balance = account.balance + capital_park_in_bank
                 if daily_peak_balance > weekly_peak_balance:
@@ -2531,4 +2536,4 @@ finally:
                 total_ema_continuous_candles_text + ',' + \
                 str(light_trading_enabled) + ',' + \
                 str(symbol_total_consecutive_losses[selected_trade_symbol]))
-                
+ 
