@@ -1791,6 +1791,11 @@ try:
                         key_levels_text = '-'
                     snooze_minutes_left = max(0, \
                         round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
+                    if symbol_total_consecutive_losses[selected_trade_symbol] >= \
+                    auto_conservative_threshold:
+                        light_trading_enabled_text = 'At 25%' 
+                    else:
+                        light_trading_enabled_text = str(light_trading_enabled) 
                     if remote_enable_auto_trading:
                         engine_remotely_disabled_text = ''
                     else:
@@ -1807,7 +1812,7 @@ try:
                     '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
                     'Reverse signal:  ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
-                    'Light trading:   ' + str(light_trading_enabled) + '\n' + \
+                    'Light trading:   ' + light_trading_enabled_text + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     'Key level:       ' + key_levels_text + '\n' + \
                     engine_remotely_disabled_text
