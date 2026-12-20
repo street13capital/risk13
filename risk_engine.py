@@ -98,6 +98,14 @@ if auto_dynamic_light_trading:
     # override to False if option on
     light_trading_enabled = False
 
+# conservative trading mode if total consecutive
+# losses reached specific threshold to minimise
+# more losses during a sustained losing streak
+# this would mean even smaller sizes than the
+# light trading mode which is activated first
+auto_conservative_trading_enabled = True
+auto_conservative_threshold = 5
+
 # including heuristics to flip strategy
 # when there are consecutive trade losses
 # defined by heuristics lookback number
@@ -314,6 +322,7 @@ have_breakout_loss_recently = [False] * len(watchlist_symbols)
 symbol_consecutive_losses = [0] * len(watchlist_symbols)
 auto_trade_reverse_signals = [True] * len(watchlist_symbols)
 auto_trade_snooze_seed_delay = [4800 * timeframe_multiplier] * len(watchlist_symbols)
+symbol_total_consecutive_losses = [0] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -1292,11 +1301,22 @@ def previous_candle_is_risky(symbol, direction):
 
     return False 
 
+def update_next_trade_size():
+    global next_trade_size, trade_size_constant
+    global account, capital_park_in_bank
+    global default_trade_symbol
+
+    next_trade_size = trade_size_constant * (account.equity + capital_park_in_bank)
+    # USTEC minimum trade size is 0.1 so sending 0.X1 will be rejected
+    if default_trade_symbol != 'USTEC':
+        next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
+    else:
+        next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.1')))
+
 def flip_light_trading_mode():
     # function to flip light trading on or off
     # and update the various affected parameters
-    global light_trading_enabled, trade_size_constant, next_trade_size
-    global trade_risk_percentage, account, capital_park_in_bank
+    global light_trading_enabled, trade_size_constant, trade_risk_percentage
 
     if light_trading_enabled:
         # enabled --> disabled
@@ -1309,12 +1329,7 @@ def flip_light_trading_mode():
         trade_risk_percentage /= 2
         trade_size_constant /= 2
 
-    next_trade_size = trade_size_constant * (account.equity + capital_park_in_bank)
-    # USTEC minimum trade size is 0.1 so sending 0.X1 will be rejected
-    if default_trade_symbol != 'USTEC':
-        next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
-    else:
-        next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.1')))
+    update_next_trade_size()
 
 def valid_trading_window(symbol):
     # helper function to avoid placing trades
@@ -1622,14 +1637,13 @@ try:
                     trade_size_constant /= 10
                 elif light_trading_enabled:
                     trade_size_constant /= 2
+                if auto_conservative_trading_enabled:
+                    if symbol_total_consecutive_losses[selected_trade_symbol] >= \
+                    auto_conservative_threshold:
+                        trade_size_constant /= 2
 
-                # update the next trade size base on new trade size constant
-                next_trade_size = trade_size_constant * (account.equity + capital_park_in_bank)
-                # USTEC minimum trade size is 0.1 so sending 0.X1 will be rejected
-                if default_trade_symbol != 'USTEC':
-                    next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
-                else:       
-                    next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.1')))
+                # update next trade size base on new trade size constant
+                update_next_trade_size()
 
         # 6) only print periodically to reduce cpu usage
         # if enabled, log intraday equity periodically
@@ -1954,6 +1968,27 @@ try:
                                     flip_light_trading_mode()
                             else:
                                 # breakeven retain status quo
+                                pass
+
+                        # further downsizing on losing streak when hit specific threshold
+                        if auto_conservative_trading_enabled:
+                            if closed_trade_pnl < 0:
+                                symbol_total_consecutive_losses[selected_trade_symbol] += 1
+                                # downsize trade position when hit losing streak threshold
+                                if symbol_total_consecutive_losses[selected_trade_symbol] == \
+                                auto_conservative_threshold:
+                                    trade_risk_percentage /= 2
+                                    trade_size_constant /= 2
+                                    update_next_trade_size()
+                            elif closed_trade_pnl > 0:
+                                # revert trade size when profitable trade break losing streak
+                                if symbol_total_consecutive_losses[selected_trade_symbol] >= \
+                                auto_conservative_threshold:
+                                    trade_risk_percentage *= 2
+                                    trade_size_constant *= 2
+                                    update_next_trade_size()
+                                symbol_total_consecutive_losses[selected_trade_symbol] = 0
+                            else:
                                 pass
 
                         # evaluate flipping and snoozing only for ema_rejection_setup()
