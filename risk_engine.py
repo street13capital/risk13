@@ -95,8 +95,10 @@ log_auto_trade_signals = True
 # depending on prevailing market conditions
 auto_dynamic_light_trading = True
 if auto_dynamic_light_trading:
-    # override to False if option on
+    # override to False if option is on
+    # because sizing will be automated
     light_trading_enabled = False
+    micro_trading_enabled = False
 
 # conservative trading mode if total consecutive
 # losses reached specific threshold to minimise
@@ -1241,7 +1243,8 @@ def previous_candle_is_risky(symbol, direction):
                         previous_previous_tail = True
 
     # return risky candle if immediate previous candle
-    # is a tail against direction of trade signal
+    # is a tail against the direction of trade signal
+    # it implies recent rejection in smaller timeframe
     if immediate_previous_tail:
         return True
 
@@ -1257,7 +1260,7 @@ def previous_candle_is_risky(symbol, direction):
         else:
             # if there is not a series of 3 tails,
             # risky because of rejection intention
-            # return risky immediately end checks
+            # return risky immediately and end check
             return True
 
     # third check at higher threshold combined with
@@ -1310,11 +1313,12 @@ def update_next_trade_size():
     global default_trade_symbol
 
     next_trade_size = trade_size_constant * (account.equity + capital_park_in_bank)
+
     # USTEC minimum trade size is 0.1 so sending 0.X1 will be rejected
     if default_trade_symbol != 'USTEC':
-        next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
+        next_trade_size = float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
     else:
-        next_trade_size=float(Decimal(str(next_trade_size)).quantize(Decimal('0.1')))
+        next_trade_size = float(Decimal(str(next_trade_size)).quantize(Decimal('0.1')))
 
 def flip_light_trading_mode():
     # function to flip light trading on or off
@@ -1519,7 +1523,8 @@ if os.path.exists(market_state_file):
         auto_trade_snooze_seed_delay_state, \
         total_continuous_candles_text_state, \
         total_ema_continuous_candles_text_state, \
-        light_trading_enabled_state = f.read().strip().split(',')
+        light_trading_enabled_state, \
+        symbol_total_consecutive_losses_state = f.read().strip().split(',')
 
         if auto_trade_reverse_signals_state == 'True':
             auto_trade_reverse_signals[selected_trade_symbol] = True
@@ -1549,6 +1554,12 @@ if os.path.exists(market_state_file):
                 light_trading_enabled = False
                 trade_risk_percentage *= 2
                 trade_size_constant *= 2
+        symbol_total_consecutive_losses[selected_trade_symbol] = \
+            int(symbol_total_consecutive_losses_state)
+        if symbol_total_consecutive_losses[selected_trade_symbol] >= \
+        auto_conservative_threshold:
+            trade_risk_percentage /= 2
+            trade_size_constant /= 2
 
 # start equity curve background process before entering loop
 if display_equity_curve:
@@ -1708,11 +1719,12 @@ try:
                                         max(daily_risk_floor, weekly_risk_floor)
             trade_risk_capital = trade_risk_percentage * daily_peak_balance
             next_trade_size = trade_size_constant * (account.equity + capital_park_in_bank)
+            # at this 30-second interval, update trade size more precisely
+            # by considering whether available risk capital is enough
             if available_risk_capital <= 0:
                 next_trade_size = 0
             elif available_risk_capital < trade_risk_capital:
                 next_trade_size = next_trade_size * available_risk_capital / trade_risk_capital
-            # USTEC minimum trade size is 0.1 so sending 0.X1 will be rejected
             if default_trade_symbol != 'USTEC':
                 next_trade_size = float(Decimal(str(next_trade_size)).quantize(Decimal('0.01')))
             else:
@@ -2447,4 +2459,6 @@ finally:
                 str(auto_trade_snooze_seed_delay[selected_trade_symbol]) + ',' + \
                 total_continuous_candles_text + ',' + \
                 total_ema_continuous_candles_text + ',' + \
-                str(light_trading_enabled))
+                str(light_trading_enabled) + ',' + \
+                str(symbol_total_consecutive_losses[selected_trade_symbol]))
+                
