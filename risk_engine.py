@@ -1077,10 +1077,15 @@ def key_levels_setup(symbol):
     else:
         return 'WAIT'
 
-def price_near_key_level(symbol):
-    # detect if price is closeby to key level
-    # to avoid opening new position due to higher
+def price_in_whipsaw_range(symbol):
+    # detect if price is in potential whipsaw range
+    # to avoid opening trades and be chopped around
+
+    # first detect if price is closeby to key level
+    # to avoid opening new position due to the higher
     # chance of whipsaw around it from bull-bear fights
+    # if a level is important, many will fight over it
+    # leading to whipsaws, fake moves and tricky market
 
     global key_levels_value_for_symbols
     global latest_candles
@@ -1088,8 +1093,67 @@ def price_near_key_level(symbol):
     if abs(latest_candles[1][4] - key_levels_value_for_symbols[symbol]) < \
     (0.618 * default_stop_loss_pips):
         return True
-    else:
-        return False
+
+    # second check for a situation where the 13 and 44 emas
+    # are in between the 13ema bollinger bands and > 40%
+    # of the bollinger range. precedent showing stable
+    # drifting movement which whipsaws around 13 ema line
+    # hard to trade choppy market unless do countertrend
+    # 19 Dec 9pm to 12am SGT. see issue #1 screenshot
+
+    # check the bull scenario defined by the order of emas
+    if current_bollinger_for_symbols[symbol]['upper'] > \
+    current_emas_for_symbols[symbol]['ema3'] > \
+    current_emas_for_symbols[symbol]['ema13'] > \
+    current_emas_for_symbols[symbol]['ema44'] > \
+    current_bollinger_for_symbols[symbol]['lower']:
+        if (current_emas_for_symbols[symbol]['ema13'] - \
+        current_emas_for_symbols[symbol]['ema44']) > 0.4 * \
+        (current_bollinger_for_symbols[symbol]['upper'] - \
+        current_bollinger_for_symbols[symbol]['lower']):
+            return True
+
+    # check the bear scenario defined by the order of emas
+    if current_bollinger_for_symbols[symbol]['upper'] > \
+    current_emas_for_symbols[symbol]['ema44'] > \
+    current_emas_for_symbols[symbol]['ema13'] > \
+    current_emas_for_symbols[symbol]['ema3'] > \
+    current_bollinger_for_symbols[symbol]['lower']:
+        if (current_emas_for_symbols[symbol]['ema44'] - \
+        current_emas_for_symbols[symbol]['ema13']) > 0.4 * \
+        (current_bollinger_for_symbols[symbol]['upper'] - \
+        current_bollinger_for_symbols[symbol]['lower']):
+            return True
+
+    # check bull scenario again for previous set of emas
+    # account for noise so if either set fits return True
+    if previous_bollinger_for_symbols[symbol]['upper'] > \
+    previous_emas_for_symbols[symbol]['ema3'] > \
+    previous_emas_for_symbols[symbol]['ema13'] > \
+    previous_emas_for_symbols[symbol]['ema44'] > \
+    previous_bollinger_for_symbols[symbol]['lower']:
+        if (previous_emas_for_symbols[symbol]['ema13'] - \
+        previous_emas_for_symbols[symbol]['ema44']) > 0.4 * \
+        (previous_bollinger_for_symbols[symbol]['upper'] - \
+        previous_bollinger_for_symbols[symbol]['lower']):
+            return True
+
+    # check bear scenario again for previous set of emas
+    # account for noise so if either set fits return True
+    if previous_bollinger_for_symbols[symbol]['upper'] > \
+    previous_emas_for_symbols[symbol]['ema44'] > \
+    previous_emas_for_symbols[symbol]['ema13'] > \
+    previous_emas_for_symbols[symbol]['ema3'] > \
+    previous_bollinger_for_symbols[symbol]['lower']:
+        if (previous_emas_for_symbols[symbol]['ema44'] - \
+        previous_emas_for_symbols[symbol]['ema13']) > 0.4 * \
+        (previous_bollinger_for_symbols[symbol]['upper'] - \
+        previous_bollinger_for_symbols[symbol]['lower']):
+            return True
+
+    # return False if none of the scenarios for
+    # key levels and price drifting fits criteria
+    return False
 
 def series_of_3_tails(symbol, direction):
     # check if there is a series of 3 tails from
@@ -2113,7 +2177,8 @@ try:
 
                     # check if price is nearby key level where choppiness is more likely
                     # and use that as a filter against opening trades to avoid whipsaw
-                    market_in_potential_whipsaw_range = price_near_key_level(default_trade_symbol)
+                    market_in_potential_whipsaw_range = \
+                        price_in_whipsaw_range(default_trade_symbol)
 
                     # first, check mean reversion setup to avoid entering extremes
                     # trade_entry_signal = sma_reversion_setup(default_trade_symbol)
