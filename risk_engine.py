@@ -1080,6 +1080,58 @@ def price_near_key_level(symbol):
     else:
         return False
 
+def series_of_3_tails(symbol, direction):
+    # check if there is a series of 3 tails from
+    # previous previous previous previous candle
+
+    set_of_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 5)
+    if set_of_candles is not None and len(set_of_candles) == 5:
+        if set_of_candles[0][0] > set_of_candles[-1][0]:
+            set_of_candles = set_of_candles[::-1]
+
+    is_a_tail_candle = [False, False, False]
+    for n in [0, 1, 2]:
+        candle_open = set_of_candles[n][1]
+        candle_high = set_of_candles[n][2]
+        candle_low = set_of_candles[n][3]
+        candle_close = set_of_candles[n][4]
+
+        if direction == 'BUY':
+            # green candle with tail on top and no longer tail below
+            if candle_high > candle_close >= candle_open:
+                candle_open_high_range = candle_high - candle_open
+                if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
+                and (candle_high - candle_close) > (candle_open - candle_low):
+                    is_a_tail_candle[n] = True
+
+            # red candle with tail on top and no longer tail below
+            elif candle_high > candle_open > candle_close:
+                candle_close_high_range = candle_high - candle_close
+                if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
+                and (candle_high - candle_open) > (candle_close - candle_low):
+                    is_a_tail_candle[n] = True
+
+        elif direction == 'SELL':
+            # red candle with tail below and no longer tail above
+            if candle_low < candle_close <= candle_open:
+                candle_open_low_range = candle_open - candle_low
+                if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
+                and (candle_close - candle_low) > (candle_high - candle_open):
+                    is_a_tail_candle[n] = True
+
+            # green candle with tail below and no longer tail above
+            elif candle_low < candle_open < candle_close:
+                candle_close_low_range = candle_close - candle_low
+                if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
+                and (candle_open - candle_low) > (candle_high - candle_close):
+                    is_a_tail_candle[n] = True
+
+    if is_a_tail_candle[0] and is_a_tail_candle[1] and is_a_tail_candle[2]:
+        return True
+    else:
+        return False
+
 def previous_candle_is_risky(symbol, direction):
     # to detect rejection in the smaller timeframe
     # useful to avoid entering in larger timeframe
@@ -1101,14 +1153,18 @@ def previous_candle_is_risky(symbol, direction):
         # base on volatile markets 1.8 x normal SL range
         if previous_candle_range > (2.5 * default_stop_loss_pips):
             return True
-    # elif very_quiet_markets:
+    elif very_quiet_markets:
         # ignore quiet markets for now because volality
         # can reasonably expand into normal range
-        # pass
-    # else:
-        # ignore normal markets for now because volality
-        # can reasonably expand into volatile range        
-        # pass
+        pass
+    else:
+        # might ignore normal markets because volality
+        # can reasonably expand into volatile range
+        # but have precedent of failed trade so
+        # adding a reasoable filter for now
+        # base on normal market SL range
+        if previous_candle_range > (2.5 * default_stop_loss_pips):
+            return True
 
     # to override the global setting to prevent
     # skipping signal from sma_reversion_setup()
@@ -1120,6 +1176,10 @@ def previous_candle_is_risky(symbol, direction):
     # now check the candle tails for rejection
     # first check previous previous closed candle
     # second check immediate previous closed candle
+    # order is important because next section use
+    # the immediate previous closed candle data
+    immediate_previous_tail = False
+    previous_previous_tail = False
     for n in range(2):
         candle_open = latest_candles[n][1]
         candle_high = latest_candles[n][2]
@@ -1132,14 +1192,20 @@ def previous_candle_is_risky(symbol, direction):
                 candle_open_high_range = candle_high - candle_open
                 if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
                 and (candle_high - candle_close) > (candle_open - candle_low):
-                    return True
+                    if n == 1:
+                        immediate_previous_tail = True
+                    elif n == 0:
+                        previous_previous_tail = True
 
             # red candle with tail on top and no longer tail below
             elif candle_high > candle_open > candle_close:
                 candle_close_high_range = candle_high - candle_close
                 if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
                 and (candle_high - candle_open) > (candle_close - candle_low):
-                    return True
+                    if n == 1:
+                        immediate_previous_tail = True
+                    elif n == 0:
+                        previous_previous_tail = True
 
         elif direction == 'SELL':
             # red candle with tail below and no longer tail above
@@ -1147,14 +1213,40 @@ def previous_candle_is_risky(symbol, direction):
                 candle_open_low_range = candle_open - candle_low
                 if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
                 and (candle_close - candle_low) > (candle_high - candle_open):
-                    return True
+                    if n == 1:
+                        immediate_previous_tail = True
+                    elif n == 0:
+                        previous_previous_tail = True
 
             # green candle with tail below and no longer tail above
             elif candle_low < candle_open < candle_close:
                 candle_close_low_range = candle_close - candle_low
                 if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
                 and (candle_open - candle_low) > (candle_high - candle_close):
-                    return True
+                    if n == 1:
+                        immediate_previous_tail = True
+                    elif n == 0:
+                        previous_previous_tail = True
+
+    # return risky candle if immediate previous candle
+    # is a tail against direction of trade signal
+    if immediate_previous_tail:
+        return True
+
+    # if previous previous candle is a tail check if
+    # there is a series of 3 tails which suggests
+    # intention to break --> 3 tails + signal
+    if previous_previous_tail:
+        if series_of_3_tails(symbol, direction):
+            # not a risky setup with 3 tails
+            # followed with a signal candle
+            # go on to do the next checks
+            pass
+        else:
+            # if there is not a series of 3 tails,
+            # risky because of rejection intention
+            # return risky immediately end checks
+            return True
 
     # third check at higher threshold combined with
     # breaking 2 standard deviation in previous close
