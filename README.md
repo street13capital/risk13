@@ -35,7 +35,7 @@ The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to commun
 |Order Management|Description|
 |:---------------|:----------|
 |watchlist support|define trade symbols with their lot size and stop loss points|
-|default symbols|parameters already defined for BTCUSD, EURUSD, XAUUSD, USTEC|
+|default symbols|parameters defined for BTCUSD, EURUSD, XAUUSD, USTEC|
 |intraday bias|show bias bullish, bearish, choppy for 1/5/30-min timeframes|
 |order shortcuts|send buy, close, sell auto-sized orders with 'b', 'n', 'm' keys|
 |cut % shortcut|set cut loss to 25%, 50%, 100% of trade risk with ',./' keys|
