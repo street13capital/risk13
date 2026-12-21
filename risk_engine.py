@@ -1285,12 +1285,19 @@ def previous_candle_is_risky(symbol, direction):
     # take candle high minus the low to get range
     previous_candle_range = latest_candles[1][2] - latest_candles[1][3]
 
+    # also check for previous previous candle because
+    # the after-effect risk of huge move is still there
+    previous_previous_candle_range = latest_candles[0][2] - latest_candles[0][3] 
+
     huge_candle_range_multiplier = 2.5
     if volatile_markets:
         # if range is 2.5 times of the stop loss that would
         # have been quite a move even in volatile markets
         # base on volatile markets 1.8 x normal SL range
         if previous_candle_range > (huge_candle_range_multiplier * default_stop_loss_pips):
+            return True
+        elif previous_previous_candle_range > \
+        (huge_candle_range_multiplier * default_stop_loss_pips):
             return True
     elif very_quiet_markets:
         # ignore quiet markets for now because volality
@@ -1303,6 +1310,9 @@ def previous_candle_is_risky(symbol, direction):
         # adding a reasonable filter for now
         # base on normal market SL range
         if previous_candle_range > (huge_candle_range_multiplier * default_stop_loss_pips):
+            return True
+        elif previous_previous_candle_range > \
+        (huge_candle_range_multiplier * default_stop_loss_pips):
             return True
 
     # to override the global setting to prevent
