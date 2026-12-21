@@ -17,6 +17,7 @@ The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to commun
 |trend guardrail|block opening trades against trend bias on chosen timeframe|
 |disable adding|default setting to limit risk by not allowing adding to position|
 |tighter cut loss|optional setting to cut at 38.2% of trade risk instead of full risk|
+|dynamic sizing|option to 1/2 size on a loss and 1/4 size on 5 straight losses|
 |volatility sizing|setting to auto-size trade and stop loss base on market volatility|
 |range multiplier|setting to adjust trade size and stop loss for unusual volatility|
 |next trade size|show next trade size accounting for remaining daily risk limit|
