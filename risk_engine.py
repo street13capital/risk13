@@ -47,6 +47,11 @@ else:
 # light trading option to trade 1/2 size
 # for testing and developing of engine
 # micro trading will override this
+# since it is at 1/10 trade size
+# auto dynamic light trading setting
+# will also override this because it
+# will control this setting dynamically
+# depending on winning or losing trade
 light_trading_enabled = False
 
 # micro trading option to trade 1/10 size
@@ -95,8 +100,8 @@ log_auto_trade_signals = True
 # depending on prevailing market conditions
 auto_dynamic_light_trading = True
 if auto_dynamic_light_trading:
-    # override to False if option is on
-    # because sizing will be automated
+    # override both to False if option is on
+    # because trade sizing will be automated
     light_trading_enabled = False
     micro_trading_enabled = False
 
@@ -105,6 +110,7 @@ if auto_dynamic_light_trading:
 # more losses during a sustained losing streak
 # this would mean even smaller sizes than the
 # light trading mode which is activated first
+# specifically 1/2 of 1/2 so it's at 25% size
 auto_conservative_trading_enabled = True
 auto_conservative_threshold = 5
 
@@ -199,7 +205,7 @@ disable_adding_trades = True
 # as price hit -0.382R before +0.382R
 # so it might mean the bias is wrong
 # normally this exits prematurely,
-# so not a good idea to enable
+# so it's not a good idea to enable
 enable_tight_cut_loss = False
 if enable_tight_cut_loss:
     cut_loss_multiplier = 0.382
