@@ -165,7 +165,7 @@ momentum_ema_candles_threshold = 6
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
 # when sending failed orders repeatedly
-account_autotrade_minimum_balance = 10
+account_autotrade_minimum_balance = 25
 
 # need below override to run auto-trading code block and
 # enable distributed daily risk to avoid deep drawdown
@@ -223,12 +223,15 @@ auto_adjust_volatility = True
 # in various markets across symbols
 volatile_markets = False
 very_quiet_markets = False
+volatile_range_multiplier = 1.8
+normal_range_multiplier = 1.0
+quiet_range_multiplier = 0.8
 if volatile_markets:
-    trade_range_multiplier = 1.8
+    trade_range_multiplier = volatile_range_multiplier
 elif very_quiet_markets:
-    trade_range_multiplier = 0.8
+    trade_range_multiplier = quiet_range_multiplier
 else:
-    trade_range_multiplier = 1.0
+    trade_range_multiplier = normal_range_multiplier
 
 # risk limits to flatten positions
 # that's the core of the risk engine
@@ -273,12 +276,15 @@ trend_bias_timeframes = [('1-min', mt5.TIMEFRAME_M1, 60),
 selected_trade_timeframe = 1
 
 # multiplier to adjust stops and trade risk
+one_minute_tf_multiplier = 0.25
+five_minute_tf_multiplier = 0.50
+thirty_minute_tf_multiplier = 1.00
 if selected_trade_timeframe == 0:
-    timeframe_multiplier = 0.25
+    timeframe_multiplier = one_minute_tf_multiplier
 elif selected_trade_timeframe == 1:
-    timeframe_multiplier = 0.50
+    timeframe_multiplier = five_minute_tf_multiplier
 elif selected_trade_timeframe == 2:
-    timeframe_multiplier = 1.00
+    timeframe_multiplier = thirty_minute_tf_multiplier
 trade_risk_percentage *= timeframe_multiplier
 
 # define symbols with their parameters
@@ -1053,9 +1059,11 @@ def key_levels_setup(symbol):
     # electron levels setup
     # changing energy band
 
-    # derive key horizontal levels, eg base on 24h of 5-min close
+    # derive key horizontal levels
+    # eg base on 24h of 5-min close
+    key_levels_period = 288
     candles_in_scope = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 288)
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, key_levels_period)
     closed_candles = pd.DataFrame([c[4] for c in candles_in_scope[:-1]])
     closed_candles.columns = ['Close']
     key_line = get_key_levels(closed_candles)
@@ -1096,8 +1104,9 @@ def price_in_whipsaw_range(symbol):
     global key_levels_value_for_symbols
     global latest_candles
 
+    key_levels_distance_stop_loss_multiplier = 0.618
     if abs(latest_candles[1][4] - key_levels_value_for_symbols[symbol]) < \
-    (0.618 * default_stop_loss_pips):
+    (key_levels_distance_stop_loss_multiplier * default_stop_loss_pips):
         return True
 
     # second check for a situation where the 13 and 44 emas
@@ -1107,6 +1116,7 @@ def price_in_whipsaw_range(symbol):
     # hard to trade choppy market unless do countertrend
     # 19 Dec 9pm to 12am SGT. see issue #1 screenshot
 
+    price_drifting_emas_bollinger_threshold = 0.4
     # check the bull scenario defined by the order of emas
     if current_bollinger_for_symbols[symbol]['upper'] > \
     current_emas_for_symbols[symbol]['ema3'] > \
@@ -1114,7 +1124,8 @@ def price_in_whipsaw_range(symbol):
     current_emas_for_symbols[symbol]['ema44'] > \
     current_bollinger_for_symbols[symbol]['lower']:
         if (current_emas_for_symbols[symbol]['ema13'] - \
-        current_emas_for_symbols[symbol]['ema44']) > 0.4 * \
+        current_emas_for_symbols[symbol]['ema44']) > \
+        price_drifting_emas_bollinger_threshold * \
         (current_bollinger_for_symbols[symbol]['upper'] - \
         current_bollinger_for_symbols[symbol]['lower']):
             return True
@@ -1126,7 +1137,8 @@ def price_in_whipsaw_range(symbol):
     current_emas_for_symbols[symbol]['ema3'] > \
     current_bollinger_for_symbols[symbol]['lower']:
         if (current_emas_for_symbols[symbol]['ema44'] - \
-        current_emas_for_symbols[symbol]['ema13']) > 0.4 * \
+        current_emas_for_symbols[symbol]['ema13']) > \
+        price_drifting_emas_bollinger_threshold * \
         (current_bollinger_for_symbols[symbol]['upper'] - \
         current_bollinger_for_symbols[symbol]['lower']):
             return True
@@ -1139,7 +1151,8 @@ def price_in_whipsaw_range(symbol):
     previous_emas_for_symbols[symbol]['ema44'] > \
     previous_bollinger_for_symbols[symbol]['lower']:
         if (previous_emas_for_symbols[symbol]['ema13'] - \
-        previous_emas_for_symbols[symbol]['ema44']) > 0.4 * \
+        previous_emas_for_symbols[symbol]['ema44']) > \
+        price_drifting_emas_bollinger_threshold * \
         (previous_bollinger_for_symbols[symbol]['upper'] - \
         previous_bollinger_for_symbols[symbol]['lower']):
             return True
@@ -1152,7 +1165,8 @@ def price_in_whipsaw_range(symbol):
     previous_emas_for_symbols[symbol]['ema3'] > \
     previous_bollinger_for_symbols[symbol]['lower']:
         if (previous_emas_for_symbols[symbol]['ema44'] - \
-        previous_emas_for_symbols[symbol]['ema13']) > 0.4 * \
+        previous_emas_for_symbols[symbol]['ema13']) > \
+        price_drifting_emas_bollinger_threshold * \
         (previous_bollinger_for_symbols[symbol]['upper'] - \
         previous_bollinger_for_symbols[symbol]['lower']):
             return True
@@ -1231,11 +1245,12 @@ def previous_candle_is_risky(symbol, direction):
     # take candle high minus the low to get range
     previous_candle_range = latest_candles[1][2] - latest_candles[1][3]
 
+    huge_candle_range_multipler = 2.5
     if volatile_markets:
         # if range is 2.5 times of the stop loss that would
         # have been quite a move even in volatile markets
         # base on volatile markets 1.8 x normal SL range
-        if previous_candle_range > (2.5 * default_stop_loss_pips):
+        if previous_candle_range > (huge_candle_range_multipler * default_stop_loss_pips):
             return True
     elif very_quiet_markets:
         # ignore quiet markets for now because volality
@@ -1247,7 +1262,7 @@ def previous_candle_is_risky(symbol, direction):
         # but have precedent of failed trade so
         # adding a reasonable filter for now
         # base on normal market SL range
-        if previous_candle_range > (2.5 * default_stop_loss_pips):
+        if previous_candle_range > (huge_candle_range_multipler * default_stop_loss_pips):
             return True
 
     # to override the global setting to prevent
@@ -1696,21 +1711,23 @@ try:
                     current_bollinger_for_symbols[default_trade_symbol]['upper'] - \
                     current_bollinger_for_symbols[default_trade_symbol]['lower']
 
+                volatile_range_over_baseline_ratio = 4.0
+                quiet_range_over_baseline_ratio = 1.0
                 # then make parameter adjustments base on price range now
-                if current_price_range > 4.0 * timeframe_multiplier * \
-                watchlist_symbols_baseline[selected_trade_symbol][2]:
+                if current_price_range > volatile_range_over_baseline_ratio * \
+                timeframe_multiplier * watchlist_symbols_baseline[selected_trade_symbol][2]:
                     volatile_markets = True
                     very_quiet_markets = False
-                    trade_range_multiplier = 1.8
-                elif current_price_range < 1.0 * timeframe_multiplier * \
-                watchlist_symbols_baseline[selected_trade_symbol][2]:
+                    trade_range_multiplier = volatile_range_multiplier
+                elif current_price_range < quiet_range_over_baseline_ratio * \
+                timeframe_multiplier * watchlist_symbols_baseline[selected_trade_symbol][2]:
                     very_quiet_markets = True
                     volatile_markets = False
-                    trade_range_multiplier = 0.8
+                    trade_range_multiplier = quiet_range_multiplier
                 else:
                     volatile_markets = False
                     very_quiet_markets = False
-                    trade_range_multiplier = 1.0
+                    trade_range_multiplier = normal_range_multiplier
 
                 # update variables for trade size and stop loss points
                 trade_size_constant = watchlist_symbols_baseline[selected_trade_symbol][1] \
