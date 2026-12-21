@@ -1061,9 +1061,9 @@ def key_levels_setup(symbol):
 
     # derive key horizontal levels
     # eg base on 24h of 5-min close
-    key_levels_period = 288
+    key_levels_window_in_scope = 288
     candles_in_scope = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, key_levels_period)
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, key_levels_window_in_scope)
     closed_candles = pd.DataFrame([c[4] for c in candles_in_scope[:-1]])
     closed_candles.columns = ['Close']
     key_line = get_key_levels(closed_candles)
@@ -1245,12 +1245,12 @@ def previous_candle_is_risky(symbol, direction):
     # take candle high minus the low to get range
     previous_candle_range = latest_candles[1][2] - latest_candles[1][3]
 
-    huge_candle_range_multipler = 2.5
+    huge_candle_range_multiplier = 2.5
     if volatile_markets:
         # if range is 2.5 times of the stop loss that would
         # have been quite a move even in volatile markets
         # base on volatile markets 1.8 x normal SL range
-        if previous_candle_range > (huge_candle_range_multipler * default_stop_loss_pips):
+        if previous_candle_range > (huge_candle_range_multiplier * default_stop_loss_pips):
             return True
     elif very_quiet_markets:
         # ignore quiet markets for now because volality
@@ -1262,7 +1262,7 @@ def previous_candle_is_risky(symbol, direction):
         # but have precedent of failed trade so
         # adding a reasonable filter for now
         # base on normal market SL range
-        if previous_candle_range > (huge_candle_range_multipler * default_stop_loss_pips):
+        if previous_candle_range > (huge_candle_range_multiplier * default_stop_loss_pips):
             return True
 
     # to override the global setting to prevent
