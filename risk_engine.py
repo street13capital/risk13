@@ -1225,6 +1225,46 @@ def series_of_3_tails(symbol, direction):
                 and (candle_open - candle_low) > (candle_high - candle_close):
                     is_a_tail_candle[n] = True
 
+    # do one more round for first candle but in the reversed direction for another case
+    # because topping tail + bottoming tail + bottoming tail + short signal candle is ok
+    # as much as bottoming tail + bottoming tail + bottoming tail + short signal candle is ok
+    # have seen a precedent which is a reasonable price behaviour favouring short follow through
+    if not is_a_tail_candle[0]:
+        candle_open = set_of_candles[0][1]
+        candle_high = set_of_candles[0][2]
+        candle_low = set_of_candles[0][3]
+        candle_close = set_of_candles[0][4]
+
+        if direction == 'SELL':
+            # green candle with tail on top and no longer tail below
+            if candle_high > candle_close >= candle_open:
+                candle_open_high_range = candle_high - candle_open
+                if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
+                and (candle_high - candle_close) > (candle_open - candle_low):
+                    is_a_tail_candle[0] = True
+
+            # red candle with tail on top and no longer tail below
+            elif candle_high > candle_open > candle_close:
+                candle_close_high_range = candle_high - candle_close
+                if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
+                and (candle_high - candle_open) > (candle_close - candle_low):
+                    is_a_tail_candle[0] = True
+
+        elif direction == 'BUY':
+            # red candle with tail below and no longer tail above
+            if candle_low < candle_close <= candle_open:
+                candle_open_low_range = candle_open - candle_low
+                if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
+                and (candle_close - candle_low) > (candle_high - candle_open):
+                    is_a_tail_candle[0] = True
+
+            # green candle with tail below and no longer tail above
+            elif candle_low < candle_open < candle_close:
+                candle_close_low_range = candle_close - candle_low
+                if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
+                and (candle_open - candle_low) > (candle_high - candle_close):
+                    is_a_tail_candle[0] = True
+
     if is_a_tail_candle[0] and is_a_tail_candle[1] and is_a_tail_candle[2]:
         return True
     else:
