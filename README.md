@@ -11,13 +11,13 @@ The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to commun
 |Risk Management|Description|
 |:--------------|:----------|
 |automated cut loss |cut open positions if unrealised loss exceeds trade risk limit|
-|distributed daily risk|optional risk spread over different trading sessions in the day|
+|distributed daily risk|setting to spread risk over different trading sessions in the day|
 |trailing daily risk|close positions if exceed daily risk limit marked to peak balance|
 |trailing weekly risk|close positions if exceed weekly risk limit marked to peak balance|
 |trend guardrail|block opening trades against trend bias on chosen timeframe|
 |disable adding|default setting to limit risk by not allowing adding to position|
 |tighter cut loss|optional setting to cut at 38.2% of trade risk instead of full risk|
-|dynamic sizing|option to auto 1/2 size on a loss and 1/4 size on 5 straight losses|
+|dynamic sizing|setting to auto 1/2 size on a loss and 1/4 size on 5 straight losses|
 |volatility sizing|setting to auto-size trade and stop loss base on market volatility|
 |range multiplier|setting to adjust trade size and stop loss for unusual volatility|
 |next trade size|show next trade size accounting for remaining daily risk limit|
@@ -26,8 +26,8 @@ The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to commun
 
 |Trade Management|Description|
 |:---------------|:----------|
-|breakeven stop|get out of trades if they hit +0.382R and return to breakeven|
-|profit target stops|lock profits if price reverses below +0.618R, +0.786R levels|
+|breakeven stop|get out of trades if they hit +0.382R and breakeven test failed|
+|profit target stops|option to lock profits if price reverses below +0.618R, +0.786R|
 |protective stops|tighten stop progressively at +0.618R, +1.0R, +2.0R, +4.0R|
 |multiple positions|stops and risk limits work for multiple concurrent symbols|
 |experimental entry|enabled auto trade entry under testing not for real use|
@@ -35,7 +35,7 @@ The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to commun
 |Order Management|Description|
 |:---------------|:----------|
 |watchlist support|define trade symbols with their lot size and stop loss points|
-|default symbols|parameters defined for BTCUSD, EURUSD, XAUUSD, USTEC|
+|default symbols|parameters already defined for BTCUSD, EURUSD, XAUUSD, USTEC|
 |intraday bias|show bias bullish, bearish, choppy for 1/5/30-min timeframes|
 |order shortcuts|send buy, close, sell auto-sized orders with 'b', 'n', 'm' keys|
 |cut % shortcut|set cut loss to 25%, 50%, 100% of trade risk with ',./' keys|
@@ -47,13 +47,13 @@ The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to commun
 |Other Features|Description|
 |:-------------|:----------|
 |outside capital|allow risk calculations where not all capital is in MT5 account|
-|equity curve|log intraday equity for live viewing of trading or EOD review|
+|equity curve|option to log intraday equity for live viewing or EOD review|
 |hide balance|option to hide max balance, balance and equity for focus|
 |swing trading|swing trading mode where only weekly risk limit is imposed|
 |micro trading|option to trade at 1/10 size for testing and development|
 |light trading|option to trade at 1/2 size for testing and development|
 |anti-sleep|prevent laptop sleeping while running, display will go off|
-|easy update|run with -update argument to download latest version|
+|easy update|run with -update argument to download the latest version|
 
 ### Sample output of risk engine
 
