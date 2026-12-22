@@ -30,7 +30,7 @@ The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to commun
 |profit target stops|option to lock profits if price reverses below +0.618R, +0.786R|
 |protective stops|tighten stop progressively at +0.618R, +1.0R, +2.0R, +4.0R|
 |multiple positions|stops and risk limits work for multiple concurrent symbols|
-|experimental entry|enabled trading auto entry under testing not for real use|
+|experimental entry|enabled trading auto-entry under testing not for real use|
 
 |Order Management|Description|
 |:---------------|:----------|
