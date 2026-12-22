@@ -1,5 +1,15 @@
 ## Risk 13 Intraday Risk Engine
 
+```
+[Risk 13 x EURUSD]
+Maximum: 12346.56
+Current: 11776.42
+Equity:  11686.11
+P&L:     -90.31
+Size:    3.0
+Bias:    BULLISH
+```
+
 An intraday risk engine to assist me with risk management for quantitative and discretionary trading.
 
 The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to communicate with MetaTrader 5 running on my MacBook through Wine wrapper. I've also updated the risk engine to work on Windows because I want to run it 24/7 on the cloud on Windows VPS. You can see source code for the risk engine at [risk_engine.py](https://github.com/street13capital/mt5_mac/blob/main/risk_engine.py) with its various parameters.
@@ -54,18 +64,6 @@ The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to commun
 |light trading|option to trade at 1/2 size for testing and development|
 |anti-sleep|prevent laptop sleeping while running, display will go off|
 |easy update|run with -update argument to download the latest version|
-
-### Sample output of risk engine
-
-```
-[Risk 13 x EURUSD]
-Maximum: 12346.56
-Current: 11776.42
-Equity:  11686.11
-P&L:     -90.31
-Size:    3.0
-Bias:    BULLISH
-```
 
 ### Sample intraday equity curve
 
