@@ -2294,6 +2294,7 @@ try:
                                 trade_entry_signal = ema_rejection_setup(default_trade_symbol)
                                 # lookahead reversing signal when algo mismatches market
                                 # before running through trade filter for risky entry
+                                planned_signal_to_execute = trade_entry_signal
                                 if auto_trade_reverse_signals[selected_trade_symbol]:
                                     if trade_entry_signal == 'BUY':
                                         planned_signal_to_execute = 'SELL'
