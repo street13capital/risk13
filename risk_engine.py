@@ -2292,9 +2292,16 @@ try:
                                 # fourth, check bigger period ema_rejection_setup() for signal
                                 # this setup detects the start of a new trend or continuation
                                 trade_entry_signal = ema_rejection_setup(default_trade_symbol)
+                                # lookahead reversing signal when algo mismatches market
+                                # before running through trade filter for risky entry
+                                if auto_trade_reverse_signals[selected_trade_symbol]:
+                                    if trade_entry_signal == 'BUY':
+                                        planned_signal_to_execute = 'SELL'
+                                    elif trade_entry_signal == 'SELL':
+                                        planned_signal_to_execute = 'BUY'
                                 if market_in_potential_whipsaw_range or \
                                 previous_candle_is_risky(default_trade_symbol, \
-                                trade_entry_signal):
+                                planned_signal_to_execute):
                                     trade_entry_signal = 'WAIT'
                                 if trade_entry_signal != 'WAIT':
                                     latest_trade_for_symbols[default_trade_symbol] = \
