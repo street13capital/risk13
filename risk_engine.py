@@ -1588,7 +1588,7 @@ if platform.system() == 'Darwin':
         if show_auto_trade_debug_info:
             terminal_rows += 11
         original_term_size = os.get_terminal_size()
-        sys.stdout.write(f'\x1b[8;{terminal_rows};{25}t')
+        sys.stdout.write(f'\x1b[8;{terminal_rows};{27}t')
         sys.stdout.flush()
 
     # below to accept key inputs without enter
@@ -1938,6 +1938,8 @@ try:
                         light_trading_enabled_text = 'At 25%' 
                     else:
                         light_trading_enabled_text = str(light_trading_enabled) 
+                    light_trading_enabled_text += ' (' + \
+                        str(symbol_total_consecutive_losses[selected_trade_symbol]) + ')'
                     if remote_enable_auto_trading:
                         engine_remotely_disabled_text = ''
                     else:
