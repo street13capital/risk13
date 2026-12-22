@@ -2263,32 +2263,32 @@ try:
                     # first, check mean reversion setup to avoid entering extremes
                     # trade_entry_signal = sma_reversion_setup(default_trade_symbol)
                     trade_entry_signal = 'WAIT' # this setup expectancy is bad, disable
+                    signal_to_execute = trade_entry_signal
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
-                        signal_to_execute = trade_entry_signal
                         entry_cut_loss_multiplier = 1.0
                     else:
                         # second, check for momentum using momentum_setup() for signal
                         # this setup detects a strong directional trend to trade it
                         trade_entry_signal = momentum_setup(default_trade_symbol)
+                        signal_to_execute = trade_entry_signal
                         if market_in_potential_whipsaw_range or \
-                        previous_candle_is_risky(default_trade_symbol, trade_entry_signal):
+                        previous_candle_is_risky(default_trade_symbol, signal_to_execute):
                             trade_entry_signal = 'WAIT'
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
-                            signal_to_execute = trade_entry_signal
                             entry_cut_loss_multiplier = 1.0
                         else:
                             # third, check the smaller period ema_breakout_setup() for signal
                             # this setup detects trend continuation post ema_rejection_setup()
                             trade_entry_signal = ema_breakout_setup(default_trade_symbol)
+                            signal_to_execute = trade_entry_signal
                             if market_in_potential_whipsaw_range or \
-                            previous_candle_is_risky(default_trade_symbol, trade_entry_signal):
+                            previous_candle_is_risky(default_trade_symbol, signal_to_execute):
                                 trade_entry_signal = 'WAIT'
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
                                     'ema_breakout_setup'
-                                signal_to_execute = trade_entry_signal
                                 entry_cut_loss_multiplier = 1.0
                             else:
                                 # fourth, check bigger period ema_rejection_setup() for signal
@@ -2296,29 +2296,21 @@ try:
                                 trade_entry_signal = ema_rejection_setup(default_trade_symbol)
                                 # lookahead reversing signal when algo mismatches market
                                 # before running through trade filter for risky entry
-                                planned_signal_to_execute = trade_entry_signal
                                 if auto_trade_reverse_signals[selected_trade_symbol]:
                                     if trade_entry_signal == 'BUY':
-                                        planned_signal_to_execute = 'SELL'
+                                        signal_to_execute = 'SELL'
                                     elif trade_entry_signal == 'SELL':
-                                        planned_signal_to_execute = 'BUY'
+                                        signal_to_execute = 'BUY'
+                                else:
+                                    signal_to_execute = trade_entry_signal
                                 if market_in_potential_whipsaw_range or \
                                 previous_candle_is_risky(default_trade_symbol, \
-                                planned_signal_to_execute):
+                                signal_to_execute):
                                     trade_entry_signal = 'WAIT'
                                 if trade_entry_signal != 'WAIT':
                                     latest_trade_for_symbols[default_trade_symbol] = \
                                         'ema_rejection_setup'
-                                    # handle reversing signal when algo mismatches market
-                                    if auto_trade_reverse_signals[selected_trade_symbol]:
-                                        if trade_entry_signal == 'BUY':
-                                            signal_to_execute = 'SELL'
-                                        elif trade_entry_signal == 'SELL':
-                                            signal_to_execute = 'BUY'
-                                        entry_cut_loss_multiplier = 1.0
-                                    else:
-                                        signal_to_execute = trade_entry_signal
-                                        entry_cut_loss_multiplier = 1.0
+                                    entry_cut_loss_multiplier = 1.0
                                 elif False:
                                     # disabled. this setup does not seem to have an edge,
                                     # need additional filters and conditions before enabling
@@ -2326,10 +2318,10 @@ try:
                                     # that setup detects price moving between key price levels
                                     trade_entry_signal = \
                                         key_levels_setup(default_trade_symbol)
+                                    signal_to_execute = trade_entry_signal
                                     if trade_entry_signal != 'WAIT':
                                         latest_trade_for_symbols[default_trade_symbol] = \
                                             'key_levels_setup'
-                                        signal_to_execute = trade_entry_signal
                                         entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
