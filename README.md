@@ -1,8 +1,8 @@
 ## Risk 13 Intraday Risk Engine
 
-This repo is an intraday risk engine to assist with risk management for my discretionary manual trading.
+This repo is an intraday risk engine to assist me with risk management for discretionary manual trading.
 
-The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to communicate with MetaTrader 5 running on my MacBook through Wine wrapper. I've updated the risk engine to also work on Windows because I want to run it 24/7 on the cloud on Windows VPS. You can see source code for the risk engine at [risk_engine.py](https://github.com/street13capital/mt5_mac/blob/main/risk_engine.py) with its various parameters.
+The Python package [mt5-mac](https://pypi.org/project/mt5-mac) is used to communicate with MetaTrader 5 running on my MacBook through Wine wrapper. I've also updated the risk engine to work on Windows because I want to run it 24/7 on the cloud on Windows VPS. You can see source code for the risk engine at [risk_engine.py](https://github.com/street13capital/mt5_mac/blob/main/risk_engine.py) with its various parameters.
 
 **VERY IMPORTANT** - experimental auto trading is by default [enabled under testing](https://github.com/street13capital/risk13/issues/1). **IT IS NOT for production use.** Set enable_auto_trade_entry_testing and enable_auto_trade_place_trades to False before trying the risk engine, or it'll open real BTCUSD trades with the capital in your MT5 brokerage account.
 
