@@ -1662,7 +1662,8 @@ if os.path.exists(market_state_file):
         total_continuous_candles_text_state, \
         total_ema_continuous_candles_text_state, \
         light_trading_enabled_state, \
-        symbol_total_consecutive_losses_state = f.read().strip().split(',')
+        symbol_total_consecutive_losses_state, \
+        symbol_in_explosive_snooze_time_state = f.read().strip().split(',')
 
         if auto_trade_reverse_signals_state == 'True':
             auto_trade_reverse_signals[selected_trade_symbol] = True
@@ -1698,6 +1699,8 @@ if os.path.exists(market_state_file):
         auto_conservative_threshold:
             trade_risk_percentage /= 2
             trade_size_constant /= 2
+        symbol_in_explosive_snooze_time[selected_trade_symbol] = \
+            float(symbol_in_explosive_snooze_time_state)
 
 # start equity curve background process before entering loop
 if display_equity_curve:
@@ -2655,5 +2658,6 @@ finally:
                 total_continuous_candles_text + ',' + \
                 total_ema_continuous_candles_text + ',' + \
                 str(light_trading_enabled) + ',' + \
-                str(symbol_total_consecutive_losses[selected_trade_symbol]))
+                str(symbol_total_consecutive_losses[selected_trade_symbol]) + ',' + \
+                str(symbol_in_explosive_snooze_time[selected_trade_symbol]))
  
