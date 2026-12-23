@@ -337,6 +337,9 @@ symbol_consecutive_losses = [0] * len(watchlist_symbols)
 auto_trade_reverse_signals = [True] * len(watchlist_symbols)
 auto_trade_snooze_seed_delay = [4800 * timeframe_multiplier] * len(watchlist_symbols)
 symbol_total_consecutive_losses = [0] * len(watchlist_symbols)
+symbol_in_explosive_mode = [False] * len(watchlist_symbols)
+symbol_in_explosive_direction = ['NULL'] * len(watchlist_symbols)
+symbol_in_explosive_snooze_time = [0] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -1779,6 +1782,19 @@ try:
                     very_quiet_markets = False
                     trade_range_multiplier = normal_range_multiplier
 
+                # special handling for explosive mode that is beyond volatile markets
+                # for example for BTCUSD with a 125 points baseline on 5-min timeframe,
+                # this would be over 2000 points bollinger boundaries on 5-min timeframe
+                if not symbol_in_explosive_mode[selected_trade_symbol] and \
+                current_price_range > ((volatile_range_over_baseline_ratio ** 2) * \
+                timeframe_multiplier * watchlist_symbols_baseline[selected_trade_symbol][2]):
+                    symbol_in_explosive_mode[selected_trade_symbol] = True
+                    if current_emas_for_symbols[default_trade_symbol]['ema3'] > \
+                    current_emas_for_symbols[default_trade_symbol]['ema13']:
+                        symbol_in_explosive_direction[selected_trade_symbol] = 'UP'
+                    else:
+                        symbol_in_explosive_direction[selected_trade_symbol] = 'DOWN'
+
                 # update variables for trade size and stop loss points
                 trade_size_constant = watchlist_symbols_baseline[selected_trade_symbol][1] \
                                     / trade_range_multiplier
@@ -2050,6 +2066,7 @@ try:
                     trade_peak_profit[index] = symbol_total_profit
                 positions_already_flattened = False
 
+                # breakeven stop handling exit after going below threshold
                 if breakeven_stop and \
                 (symbol_total_profit <= breakeven_cutout * trade_risk_amount) and \
                 (trade_peak_profit[index] >= (breakeven_setting * trade_risk_amount)):
@@ -2057,7 +2074,9 @@ try:
                     positions_already_flattened = True
                     print('[BREAKEVEN TRIGGERED]')
 
-                if profit_stop and not positions_already_flattened:
+                # profit stop handling except when symbol in explosive mode
+                if profit_stop and not positions_already_flattened and \
+                not symbol_in_explosive_mode[index]:
                     for threshold in profit_setting:
                         if (trade_peak_profit[index] >= (threshold * trade_risk_amount)) \
                         and (symbol_total_profit \
@@ -2067,7 +2086,9 @@ try:
                             print(f'[{threshold}R STOP TRIGGERED]')
                             break
 
-                if protective_stop and not positions_already_flattened:
+                # protective stop handling except when symbol in explosive mode
+                if protective_stop and not positions_already_flattened and \
+                not symbol_in_explosive_mode[index]:
                     for threshold in protective_setting:
                         if (trade_peak_profit[index] >= (threshold[0] * trade_risk_amount)) \
                         and (symbol_total_profit \
@@ -2075,6 +2096,29 @@ try:
                             flatten_all_positions(trade_symbol[0])
                             print(f'[{threshold[0]}R STOP TRIGGERED]')
                             break
+
+                # profit and protective stops explosive mode handling exit on losing 13ema
+                if (profit_stop or protective_stop) and not positions_already_flattened and \
+                symbol_in_explosive_mode[index]:
+                    explosive_mode_snooze_delay = 43200 # 12h let market digest
+                    if symbol_in_explosive_direction[index] == 'UP' and \
+                    current_emas_for_symbols[trade_symbol[0]]['ema3'] < \
+                    current_emas_for_symbols[trade_symbol[0]]['ema13']:
+                        flatten_all_positions(trade_symbol[0])
+                        print('[EXPLOSIVE STOP TRIGGERED]')
+                        symbol_in_explosive_mode[index] = False
+                        symbol_in_explosive_direction[index] = 'NULL'
+                        symbol_in_explosive_snooze_time[index] = \
+                            time.monotonic() + explosive_mode_snooze_delay
+                    elif symbol_in_explosive_direction[index] == 'DOWN' and \
+                    current_emas_for_symbols[trade_symbol[0]]['ema3'] > \
+                    current_emas_for_symbols[trade_symbol[0]]['ema13']:
+                        flatten_all_positions(trade_symbol[0])
+                        print('[EXPLOSIVE STOP TRIGGERED]')
+                        symbol_in_explosive_mode[index] = False
+                        symbol_in_explosive_direction[index] = 'NULL'
+                        symbol_in_explosive_snooze_time[index] = \
+                            time.monotonic() + explosive_mode_snooze_delay
 
         # 11) handle trade entry detection and followup actions
         if enable_auto_trade_entry_testing:
@@ -2327,7 +2371,8 @@ try:
                     if trade_entry_signal != 'WAIT':
                         # check if valid trading window for symbol
                         if enable_auto_trade_place_trades and \
-                        valid_trading_window(default_trade_symbol):
+                        valid_trading_window(default_trade_symbol) and \
+                        time.monotonic() > symbol_in_explosive_snooze_time[selected_trade_symbol]:
                             # sanity check on distributed daily risk limit
                             # or weekly risk limit whichever is higher
                             if weekly_risk_floor > daily_risk_floor:
