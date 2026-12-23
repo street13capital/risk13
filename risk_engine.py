@@ -1292,9 +1292,9 @@ def previous_candle_is_risky(symbol, direction):
     # the after-effect risk of huge move is still there
     previous_previous_candle_range = latest_candles[0][2] - latest_candles[0][3] 
 
-    huge_candle_range_multiplier = 2.5
+    huge_candle_range_multiplier = 2.0
     if volatile_markets:
-        # if range is 2.5 times of the stop loss that would
+        # if range is 2.0 times of the stop loss that would
         # have been quite a move even in volatile markets
         # base on volatile markets 1.8 x normal SL range
         if previous_candle_range > (huge_candle_range_multiplier * default_stop_loss_pips):
@@ -2101,12 +2101,12 @@ try:
                             break
 
                 # profit and protective stops explosive mode handling exit on losing 13ema
+                # use tick data from the start of while loop to efficiently and quickly exit
                 if (profit_stop or protective_stop) and not positions_already_flattened and \
                 symbol_in_explosive_mode[index]:
                     explosive_mode_snooze_delay = 43200 # 12h let market digest
                     if symbol_in_explosive_direction[index] == 'UP' and \
-                    current_emas_for_symbols[trade_symbol[0]]['ema3'] < \
-                    current_emas_for_symbols[trade_symbol[0]]['ema13']:
+                    tick.bid < current_emas_for_symbols[trade_symbol[0]]['ema13']:
                         flatten_all_positions(trade_symbol[0])
                         print('[EXPLOSIVE STOP TRIGGERED]')
                         symbol_in_explosive_mode[index] = False
@@ -2114,8 +2114,7 @@ try:
                         symbol_in_explosive_snooze_time[index] = \
                             time.monotonic() + explosive_mode_snooze_delay
                     elif symbol_in_explosive_direction[index] == 'DOWN' and \
-                    current_emas_for_symbols[trade_symbol[0]]['ema3'] > \
-                    current_emas_for_symbols[trade_symbol[0]]['ema13']:
+                    tick.ask > current_emas_for_symbols[trade_symbol[0]]['ema13']:
                         flatten_all_positions(trade_symbol[0])
                         print('[EXPLOSIVE STOP TRIGGERED]')
                         symbol_in_explosive_mode[index] = False
