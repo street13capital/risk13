@@ -1119,7 +1119,7 @@ def price_in_whipsaw_range(symbol):
     # hard to trade choppy market unless do countertrend
     # 19 Dec 9pm to 12am SGT. see issue #1 screenshot
 
-    price_drifting_emas_bollinger_threshold = 0.4
+    price_drifting_emas_bollinger_threshold = 0.382
     # check the bull scenario defined by the order of emas
     if current_bollinger_for_symbols[symbol]['upper'] > \
     current_emas_for_symbols[symbol]['ema3'] > \
@@ -1232,6 +1232,7 @@ def series_of_3_tails(symbol, direction):
     # because topping tail + bottoming tail + bottoming tail + short signal candle is ok
     # as much as bottoming tail + bottoming tail + bottoming tail + short signal candle is ok
     # have seen a precedent which is a reasonable price behaviour favouring short follow through
+    # key is after first candle, there are 2 reversal tails followed by signal to continue attack
     if not is_a_tail_candle[0]:
         candle_open = set_of_candles[0][1]
         candle_high = set_of_candles[0][2]
@@ -1274,7 +1275,7 @@ def series_of_3_tails(symbol, direction):
         return False
 
 def previous_candles_are_risky(symbol, direction):
-    # to detect rejection in the smaller timeframe
+    # to detect rejections in the smaller timeframe
     # useful to avoid entering in larger timeframe
     # against developing potential trend reversal
     # also detects a big move already made, which
@@ -1442,6 +1443,65 @@ def previous_candles_are_risky(symbol, direction):
             if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
             and (candle_open - candle_low) > (candle_high - candle_close):
                 return True
+
+    # next section check for reversal candles pair in last 4 candles
+    # similar lookback window as the 3 tails check
+
+    # ratio to stop loss range to qualify as first reversal candle
+    reversal_candle_range_threshold = 0.382
+
+    # ratio of second reversal candle body range to first candle
+    reversal_candle_body_threshold = 0.786
+
+    set_of_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 5)
+    if set_of_candles is not None and len(set_of_candles) == 5:
+        if set_of_candles[0][0] > set_of_candles[-1][0]:
+            set_of_candles = set_of_candles[::-1]
+
+    # first perform check for 'BUY' direction    
+    for n in [0, 1, 2]:
+        first_candle_open = set_of_candles[n][1]
+        first_candle_high = set_of_candles[n][2]
+        first_candle_low = set_of_candles[n][3]
+        first_candle_close = set_of_candles[n][4]
+        second_candle_open = set_of_candles[n+1][1]
+        second_candle_high = set_of_candles[n+1][2]
+        second_candle_low = set_of_candles[n+1][3]
+        second_candle_close = set_of_candles[n+1][4]
+        first_candle_body_range = abs(first_candle_close - first_candle_open)
+        second_candle_body_range = abs(second_candle_close - second_candle_open)
+        first_candle_is_green = ((first_candle_close - first_candle_open) > 0)
+        second_candle_is_red = ((second_candle_close - second_candle_open) < 0)
+        
+        # for now same handling for all types of market volatility (low, normal, high)
+        if first_candle_is_green and \
+        first_candle_body_range > (reversal_candle_range_threshold * default_stop_loss_pips) and \
+        second_candle_is_red and \
+        second_candle_body_range > (reversal_candle_body_threshold * first_candle_body_range):
+            return True
+
+    # second perform check for 'SELL' direction
+    for n in [0, 1, 2]:
+        first_candle_open = set_of_candles[n][1]
+        first_candle_high = set_of_candles[n][2]
+        first_candle_low = set_of_candles[n][3]
+        first_candle_close = set_of_candles[n][4]
+        second_candle_open = set_of_candles[n+1][1]
+        second_candle_high = set_of_candles[n+1][2]
+        second_candle_low = set_of_candles[n+1][3]
+        second_candle_close = set_of_candles[n+1][4]
+        first_candle_body_range = abs(first_candle_close - first_candle_open)
+        second_candle_body_range = abs(second_candle_close - second_candle_open)
+        first_candle_is_red = ((first_candle_close - first_candle_open) < 0)
+        second_candle_is_green = ((second_candle_close - second_candle_open) > 0)
+
+        # for now same handling for all types of market volatility (low, normal, high)
+        if first_candle_is_red and \
+        first_candle_body_range > (reversal_candle_range_threshold * default_stop_loss_pips) and \
+        second_candle_is_green and \
+        second_candle_body_range > (reversal_candle_body_threshold * first_candle_body_range):
+            return True
 
     return False 
 
