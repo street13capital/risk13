@@ -1453,6 +1453,9 @@ def previous_candles_are_risky(symbol, direction):
     # ratio of second reversal candle body range to first candle
     reversal_candle_body_threshold = 0.786
 
+    # redefine threshold to be considered a tail
+    tail_threshold = 0.5 # ie at halfway point
+
     set_of_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 5)
     if set_of_candles is not None and len(set_of_candles) == 5:
@@ -1475,11 +1478,17 @@ def previous_candles_are_risky(symbol, direction):
         second_candle_is_red = ((second_candle_close - second_candle_open) < 0)
         
         # for now same handling for all types of market volatility (low, normal, high)
+        # exception is when the retracement candle has a significant tail then ignore
         if first_candle_is_green and \
         first_candle_body_range > (reversal_candle_range_threshold * default_stop_loss_pips) and \
         second_candle_is_red and \
         second_candle_body_range > (reversal_candle_body_threshold * first_candle_body_range):
-            return True
+            second_candle_open_low_range = second_candle_open - second_candle_low
+            if ((second_candle_open - second_candle_close) / \
+            second_candle_open_low_range) < tail_threshold:
+                continue
+            else:
+                return True
 
     # second perform check for 'SELL' direction
     for n in [0, 1, 2]:
@@ -1497,11 +1506,17 @@ def previous_candles_are_risky(symbol, direction):
         second_candle_is_green = ((second_candle_close - second_candle_open) > 0)
 
         # for now same handling for all types of market volatility (low, normal, high)
+        # exception is when the retracement candle has a significant tail then ignore
         if first_candle_is_red and \
         first_candle_body_range > (reversal_candle_range_threshold * default_stop_loss_pips) and \
         second_candle_is_green and \
         second_candle_body_range > (reversal_candle_body_threshold * first_candle_body_range):
-            return True
+            second_candle_high_open_range = second_candle_high - second_candle_open
+            if ((second_candle_close - second_candle_open) / \
+            second_candle_high_open_range) < tail_threshold:
+                continue
+            else:
+                return True
 
     # after surviving through all the checks
     # return False for no risky candles detected
