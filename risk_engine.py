@@ -340,6 +340,7 @@ symbol_total_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_in_explosive_mode = [False] * len(watchlist_symbols)
 symbol_in_explosive_direction = ['NULL'] * len(watchlist_symbols)
 symbol_in_explosive_snooze_time = [0] * len(watchlist_symbols)
+explosive_mode_snooze_delay = 43200 # 12h let market digest
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -2143,10 +2144,28 @@ try:
         trade_risk_amount = trade_risk_percentage * daily_peak_balance
         for index, trade_symbol in enumerate(watchlist_symbols): 
             positions = mt5.positions_get(symbol=trade_symbol[0])
+
             if positions is None or len(positions) == 0:
                 trade_peak_profit[index] = 0
-            elif remote_enable_auto_trading:
 
+                # check for explosive mode to terminate state
+                # even if there is no open position, for eg
+                # position not opened at all or already cut
+                if symbol_in_explosive_mode[index]:
+                    if symbol_in_explosive_direction[index] == 'UP' and \
+                    tick.bid < current_emas_for_symbols[trade_symbol[0]]['ema13']:
+                        symbol_in_explosive_mode[index] = False
+                        symbol_in_explosive_direction[index] = 'NULL'
+                        symbol_in_explosive_snooze_time[index] = \
+                            time.monotonic() + explosive_mode_snooze_delay
+                    elif symbol_in_explosive_direction[index] == 'DOWN' and \
+                    tick.ask > current_emas_for_symbols[trade_symbol[0]]['ema13']:
+                        symbol_in_explosive_mode[index] = False
+                        symbol_in_explosive_direction[index] = 'NULL'
+                        symbol_in_explosive_snooze_time[index] = \
+                            time.monotonic() + explosive_mode_snooze_delay
+
+            elif remote_enable_auto_trading:
                 symbol_total_profit = 0
                 for pos in positions:
                    symbol_total_profit += pos.profit
@@ -2189,7 +2208,6 @@ try:
                 # use tick data from the start of while loop to efficiently and quickly exit
                 if (profit_stop or protective_stop) and not positions_already_flattened and \
                 symbol_in_explosive_mode[index]:
-                    explosive_mode_snooze_delay = 43200 # 12h let market digest
                     if symbol_in_explosive_direction[index] == 'UP' and \
                     tick.bid < current_emas_for_symbols[trade_symbol[0]]['ema13']:
                         flatten_all_positions(trade_symbol[0])
