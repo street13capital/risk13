@@ -1884,6 +1884,27 @@ try:
                     else:
                         symbol_in_explosive_direction[selected_trade_symbol] = 'DOWN'
 
+                elif symbol_in_explosive_mode[selected_trade_symbol]:
+                    # handle termination of explosive mode where
+                    # low/high of latest closed candle touched 13ema
+                    latest_candles = mt5.copy_rates_from_pos(default_trade_symbol, \
+                        trend_bias_timeframes[selected_trade_timeframe][1], 0, 3)
+                    if latest_candles is not None and len(latest_candles) == 3:
+                        if latest_candles[0][0] > latest_candles[-1][0]:
+                            latest_candles = latest_candles[::-1]
+                    if symbol_in_explosive_direction[selected_trade_symbol] == 'UP' and \
+                    latest_candles[1][3] < current_emas_for_symbols[default_trade_symbol]['ema13']:
+                        symbol_in_explosive_mode[selected_trade_symbol] = False
+                        symbol_in_explosive_direction[selected_trade_symbol] = 'NULL'
+                        symbol_in_explosive_snooze_time[selected_trade_symbol] = \
+                            time.monotonic() + explosive_mode_snooze_delay
+                    elif symbol_in_explosive_direction[selected_trade_symbol] == 'DOWN' and \
+                    latest_candles[1][2] > current_emas_for_symbols[default_trade_symbol]['ema13']:
+                        symbol_in_explosive_mode[selected_trade_symbol] = False
+                        symbol_in_explosive_direction[selected_trade_symbol] = 'NULL' 
+                        symbol_in_explosive_snooze_time[selected_trade_symbol] = \
+                            time.monotonic() + explosive_mode_snooze_delay
+
                 # update variables for trade size and stop loss points
                 trade_size_constant = watchlist_symbols_baseline[selected_trade_symbol][1] \
                                     / trade_range_multiplier
@@ -2147,24 +2168,6 @@ try:
 
             if positions is None or len(positions) == 0:
                 trade_peak_profit[index] = 0
-
-                # check for explosive mode to terminate state
-                # even if there is no open position, for eg
-                # position not opened at all or already cut
-                if symbol_in_explosive_mode[index]:
-                    if symbol_in_explosive_direction[index] == 'UP' and \
-                    tick.bid < current_emas_for_symbols[trade_symbol[0]]['ema13']:
-                        symbol_in_explosive_mode[index] = False
-                        symbol_in_explosive_direction[index] = 'NULL'
-                        symbol_in_explosive_snooze_time[index] = \
-                            time.monotonic() + explosive_mode_snooze_delay
-                    elif symbol_in_explosive_direction[index] == 'DOWN' and \
-                    tick.ask > current_emas_for_symbols[trade_symbol[0]]['ema13']:
-                        symbol_in_explosive_mode[index] = False
-                        symbol_in_explosive_direction[index] = 'NULL'
-                        symbol_in_explosive_snooze_time[index] = \
-                            time.monotonic() + explosive_mode_snooze_delay
-
             elif remote_enable_auto_trading:
                 symbol_total_profit = 0
                 for pos in positions:
@@ -2206,24 +2209,17 @@ try:
 
                 # profit and protective stops explosive mode handling exit on losing 13ema
                 # use tick data from the start of while loop to efficiently and quickly exit
+                # low negligible risk of race condition of terminating condition before here
                 if (profit_stop or protective_stop) and not positions_already_flattened and \
                 symbol_in_explosive_mode[index]:
                     if symbol_in_explosive_direction[index] == 'UP' and \
                     tick.bid < current_emas_for_symbols[trade_symbol[0]]['ema13']:
                         flatten_all_positions(trade_symbol[0])
                         print('[EXPLOSIVE STOP TRIGGERED]')
-                        symbol_in_explosive_mode[index] = False
-                        symbol_in_explosive_direction[index] = 'NULL'
-                        symbol_in_explosive_snooze_time[index] = \
-                            time.monotonic() + explosive_mode_snooze_delay
                     elif symbol_in_explosive_direction[index] == 'DOWN' and \
                     tick.ask > current_emas_for_symbols[trade_symbol[0]]['ema13']:
                         flatten_all_positions(trade_symbol[0])
                         print('[EXPLOSIVE STOP TRIGGERED]')
-                        symbol_in_explosive_mode[index] = False
-                        symbol_in_explosive_direction[index] = 'NULL'
-                        symbol_in_explosive_snooze_time[index] = \
-                            time.monotonic() + explosive_mode_snooze_delay
 
         # 11) handle trade entry detection and followup actions
         if enable_auto_trade_entry_testing:
