@@ -1406,43 +1406,51 @@ def previous_candles_are_risky(symbol, direction):
     # breaking 2 standard deviation in previous close
     tail_threshold = 0.75 # has a precedent at 0.74+
 
-    # override to prevent skipping signal from sma_reversion_setup()
+    # override breakout loss cooldown setting to prevent
+    # skipping returning signal from sma_reversion_setup()
     breakout_loss_setting_now = breakout_loss_cooldown_enabled
     breakout_loss_cooldown_enabled = False
-    if sma_reversion_setup(symbol) in ['WAIT', direction]:
-        breakout_loss_cooldown_enabled = breakout_loss_setting_now
-        return False
+
+    # use flag to track result of the sma_reversion_setup()
+    price_breakout_bollinger_range = False
+    if sma_reversion_setup(symbol) not in ['WAIT', direction]:
+        price_breakout_bollinger_range = True
     breakout_loss_cooldown_enabled = breakout_loss_setting_now
 
-    if direction == 'BUY':
-        # green candle with tail on top and no longer tail below
-        if candle_high > candle_close >= candle_open:
-            candle_open_high_range = candle_high - candle_open
-            if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
-            and (candle_high - candle_close) > (candle_open - candle_low):
-                return True
+    # need to do it this way instead of exiting first because
+    # there is now a next section to check for reversal candles
+    # if exit first if no sma_reversion_setup() signal will
+    # have a bug skipping the reversal candles check totally
+    if price_breakout_bollinger_range:
+        if direction == 'BUY':
+            # green candle with tail on top and no longer tail below
+            if candle_high > candle_close >= candle_open:
+                candle_open_high_range = candle_high - candle_open
+                if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
+                and (candle_high - candle_close) > (candle_open - candle_low):
+                    return True
 
-        # red candle with tail on top and no longer tail below
-        elif candle_high > candle_open > candle_close:
-            candle_close_high_range = candle_high - candle_close
-            if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
-            and (candle_high - candle_open) > (candle_close - candle_low):
-                return True
+            # red candle with tail on top and no longer tail below
+            elif candle_high > candle_open > candle_close:
+                candle_close_high_range = candle_high - candle_close
+                if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
+                and (candle_high - candle_open) > (candle_close - candle_low):
+                    return True
 
-    elif direction == 'SELL':
-        # red candle with tail below and no longer tail above
-        if candle_low < candle_close <= candle_open:
-            candle_open_low_range = candle_open - candle_low
-            if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
-            and (candle_close - candle_low) > (candle_high - candle_open):
-                return True
+        elif direction == 'SELL':
+            # red candle with tail below and no longer tail above
+            if candle_low < candle_close <= candle_open:
+                candle_open_low_range = candle_open - candle_low
+                if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
+                and (candle_close - candle_low) > (candle_high - candle_open):
+                    return True
 
-        # green candle with tail below and no longer tail above
-        elif candle_low < candle_open < candle_close:
-            candle_close_low_range = candle_close - candle_low
-            if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
-            and (candle_open - candle_low) > (candle_high - candle_close):
-                return True
+            # green candle with tail below and no longer tail above
+            elif candle_low < candle_open < candle_close:
+                candle_close_low_range = candle_close - candle_low
+                if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
+                and (candle_open - candle_low) > (candle_high - candle_close):
+                    return True
 
     # next section check for reversal candles pair in last 4 candles
     # similar lookback window as the 3 tails check
@@ -1518,7 +1526,7 @@ def previous_candles_are_risky(symbol, direction):
             else:
                 return True
 
-    # after surviving through all the checks
+    # after surviving through the series of checks
     # return False for no risky candles detected
     return False 
 
