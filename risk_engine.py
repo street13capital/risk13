@@ -112,7 +112,7 @@ if auto_dynamic_light_trading:
 # light trading mode which is activated first
 # specifically 1/2 of 1/2 so it's at 25% size
 auto_conservative_trading_enabled = True
-auto_conservative_threshold = 5
+auto_conservative_threshold = 4
 
 # including heuristics to flip strategy
 # when there are consecutive trade losses
