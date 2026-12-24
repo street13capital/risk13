@@ -1503,6 +1503,8 @@ def previous_candles_are_risky(symbol, direction):
         second_candle_body_range > (reversal_candle_body_threshold * first_candle_body_range):
             return True
 
+    # after surviving through all the checks
+    # return False for no risky candles detected
     return False 
 
 def update_next_trade_size():
