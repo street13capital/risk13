@@ -1273,7 +1273,7 @@ def series_of_3_tails(symbol, direction):
     else:
         return False
 
-def previous_candle_is_risky(symbol, direction):
+def previous_candles_are_risky(symbol, direction):
     # to detect rejection in the smaller timeframe
     # useful to avoid entering in larger timeframe
     # against developing potential trend reversal
@@ -2319,7 +2319,7 @@ try:
                         trade_entry_signal = momentum_setup(default_trade_symbol)
                         signal_to_execute = trade_entry_signal
                         if market_in_potential_whipsaw_range or \
-                        previous_candle_is_risky(default_trade_symbol, signal_to_execute):
+                        previous_candles_are_risky(default_trade_symbol, signal_to_execute):
                             trade_entry_signal = 'WAIT'
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
@@ -2330,7 +2330,7 @@ try:
                             trade_entry_signal = ema_breakout_setup(default_trade_symbol)
                             signal_to_execute = trade_entry_signal
                             if market_in_potential_whipsaw_range or \
-                            previous_candle_is_risky(default_trade_symbol, signal_to_execute):
+                            previous_candles_are_risky(default_trade_symbol, signal_to_execute):
                                 trade_entry_signal = 'WAIT'
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
@@ -2350,7 +2350,7 @@ try:
                                 else:
                                     signal_to_execute = trade_entry_signal
                                 if market_in_potential_whipsaw_range or \
-                                previous_candle_is_risky(default_trade_symbol, \
+                                previous_candles_are_risky(default_trade_symbol, \
                                 signal_to_execute):
                                     trade_entry_signal = 'WAIT'
                                 if trade_entry_signal != 'WAIT':
