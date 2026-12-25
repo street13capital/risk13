@@ -116,6 +116,11 @@ if auto_dynamic_light_trading:
 auto_conservative_trading_enabled = True
 auto_conservative_threshold = 4
 
+# setting to revert from 1/4 to 1/2 or to 1x directly
+# False will revert directly on a single win
+# True will need 2 wins to return to 1x
+revert_size_over_two_steps = False
+
 # another pair of parameters to snooze trading
 # after hitting certain number of straight losses
 # to mitigate further drawdown in adversarial regime
@@ -2320,8 +2325,18 @@ try:
                                 if not light_trading_enabled:
                                     flip_light_trading_mode()
                             elif closed_trade_pnl > 0:
-                                if light_trading_enabled:
-                                    flip_light_trading_mode()
+                                if revert_size_over_two_steps:
+                                    if symbol_total_consecutive_losses[selected_trade_symbol] >= \
+                                    auto_conservative_threshold:
+                                        # let conservative trading revert 1/2 sizing first
+                                        # and let light trading revert on a win later on
+                                        pass
+                                    else:
+                                        if light_trading_enabled:
+                                            flip_light_trading_mode()
+                                else:
+                                    if light_trading_enabled:
+                                        flip_light_trading_mode()
                             else:
                                 # breakeven retain status quo
                                 pass
