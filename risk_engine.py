@@ -114,6 +114,22 @@ if auto_dynamic_light_trading:
 auto_conservative_trading_enabled = True
 auto_conservative_threshold = 4
 
+# another pair of parameters to snooze trading
+# after hitting certain number of straight losses
+# to mitigate further drawdown in adversarial regime
+auto_conservative_snooze_enabled = True
+auto_conservative_snooze_threshold = 6
+
+# explosive mode to handle extreme volatility
+# overrides exit strategy with breaking 13ema
+# and snoozing for a long period after exit
+# to let the market digest the huge move
+# and avoid whispaws in the interim
+auto_handling_explosive_mode = True
+# variable is defined in later section
+# after watchlist_symbols is defined
+# explosive_mode_snooze_delay
+
 # including heuristics to flip strategy
 # when there are consecutive trade losses
 # defined by heuristics lookback number
@@ -1874,7 +1890,8 @@ try:
                 # special handling for explosive mode that is beyond volatile markets
                 # for example for BTCUSD with a 125 points baseline on 5-min timeframe,
                 # this would be over 2000 points bollinger boundaries on 5-min timeframe
-                if not symbol_in_explosive_mode[selected_trade_symbol] and \
+                if auto_handling_explosive_mode and \
+                not symbol_in_explosive_mode[selected_trade_symbol] and \
                 current_price_range > ((volatile_range_over_baseline_ratio ** 2) * \
                 timeframe_multiplier * watchlist_symbols_baseline[selected_trade_symbol][2]):
                     symbol_in_explosive_mode[selected_trade_symbol] = True
@@ -1884,7 +1901,8 @@ try:
                     else:
                         symbol_in_explosive_direction[selected_trade_symbol] = 'DOWN'
 
-                elif symbol_in_explosive_mode[selected_trade_symbol]:
+                elif auto_handling_explosive_mode and \
+                symbol_in_explosive_mode[selected_trade_symbol]:
                     # handle termination of explosive mode where
                     # low/high of latest closed candle touched 13ema
                     latest_candles = mt5.copy_rates_from_pos(default_trade_symbol, \
@@ -2210,8 +2228,8 @@ try:
                 # profit and protective stops explosive mode handling exit on losing 13ema
                 # use tick data from the start of while loop to efficiently and quickly exit
                 # low negligible risk of race condition of terminating condition before here
-                if (profit_stop or protective_stop) and not positions_already_flattened and \
-                symbol_in_explosive_mode[index]:
+                if symbol_in_explosive_mode[index] and \
+                (profit_stop or protective_stop) and not positions_already_flattened:
                     if symbol_in_explosive_direction[index] == 'UP' and \
                     tick.bid < current_emas_for_symbols[trade_symbol[0]]['ema13']:
                         flatten_all_positions(trade_symbol[0])
@@ -2299,6 +2317,13 @@ try:
                                 symbol_total_consecutive_losses[selected_trade_symbol] = 0
                             else:
                                 pass
+
+                        # further drawdown measures by snoozing after specific losing streak
+                        if auto_conservative_snooze_enabled:
+                            if symbol_total_consecutive_losses[selected_trade_symbol] == \
+                            auto_conservative_snooze_threshold:
+                                symbol_in_explosive_snooze_time[selected_trade_symbol] = \
+                                    time.monotonic() + explosive_mode_snooze_delay
 
                         # evaluate flipping and snoozing only for ema_rejection_setup()
                         # and key_levels_setup() because both are based on same concept
