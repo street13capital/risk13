@@ -1591,6 +1591,29 @@ def valid_trading_window(symbol):
     # all time in this function in UTC time
     current_time = datetime.now(timezone.utc)
 
+    # first check for major holidays to avoid trading
+    # low volume more whipsaw and random price action
+    # for now in the list are the following holidays
+    # some need to be updated yearly different dates
+    # New Year's Day and Eve
+    # Good Friday (for 2027)
+    # Labour's Day
+    # Independence Day
+    # Thanksgiving (for 2027)
+    # Christmas Day and Eve 
+    major_holidays = [[12,31],
+                      [1,1],
+                      [3,26],
+                      [5,1],
+                      [7,4],
+                      [11,25],
+                      [11,26],
+                      [12,24],
+                      [12,25]]
+
+    if [current_time.month, current_time.day] in major_holidays:
+        return False
+
     if symbol == 'BTCUSD':
         # avoid opening trades near 2200 UTC close
         if current_time.hour == 21 and \
