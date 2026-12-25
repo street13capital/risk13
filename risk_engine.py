@@ -340,7 +340,7 @@ symbol_total_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_in_explosive_mode = [False] * len(watchlist_symbols)
 symbol_in_explosive_direction = ['NULL'] * len(watchlist_symbols)
 symbol_in_explosive_snooze_time = [0] * len(watchlist_symbols)
-explosive_mode_snooze_delay = 43200 # 12h let market digest
+explosive_mode_snooze_delay = 43200 # 12h let market digest move
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -2470,7 +2470,8 @@ try:
                                         entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
-                        # check if valid trading window for symbol
+                        # check if valid trading window for symbol and
+                        # if still in post explosive mode snooze period
                         if enable_auto_trade_place_trades and \
                         valid_trading_window(default_trade_symbol) and \
                         time.monotonic() > symbol_in_explosive_snooze_time[selected_trade_symbol]:
