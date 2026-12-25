@@ -1405,7 +1405,7 @@ def previous_candles_are_risky(symbol, direction):
 
     # third check at higher threshold combined with
     # breaking 2 standard deviation in previous close
-    tail_threshold = 0.75 # has a precedent at 0.74+
+    tail_threshold = 0.786 # has a precedent at 0.74+
 
     # override breakout loss cooldown setting to prevent
     # skipping returning signal from sma_reversion_setup()
