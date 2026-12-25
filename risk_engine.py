@@ -111,6 +111,8 @@ if auto_dynamic_light_trading:
 # this would mean even smaller sizes than the
 # light trading mode which is activated first
 # specifically 1/2 of 1/2 so it's at 25% size
+# this setting does not make light trading
+# mandatory so it can be used separately
 auto_conservative_trading_enabled = True
 auto_conservative_threshold = 4
 
@@ -119,6 +121,10 @@ auto_conservative_threshold = 4
 # to mitigate further drawdown in adversarial regime
 auto_conservative_snooze_enabled = True
 auto_conservative_snooze_threshold = 6
+# this setting overrides to enable conservative trading
+# because that tracks the counter for number of losses
+if auto_conservative_snooze_enabled:
+    auto_conservative_trading_enabled = True
 
 # explosive mode to handle extreme volatility
 # overrides exit strategy with breaking 13ema
@@ -2307,6 +2313,13 @@ try:
                                     trade_risk_percentage /= 2
                                     trade_size_constant /= 2
                                     update_next_trade_size()
+                                # further drawdown measure snoozing after specific losing streak
+                                # this condition happen only once and then be reset to 0 or +1
+                                if auto_conservative_snooze_enabled:
+                                    if symbol_total_consecutive_losses[selected_trade_symbol] == \
+                                    auto_conservative_snooze_threshold:
+                                        symbol_in_explosive_snooze_time[selected_trade_symbol] = \
+                                            time.monotonic() + explosive_mode_snooze_delay
                             elif closed_trade_pnl > 0:
                                 # revert trade size when profitable trade break losing streak
                                 if symbol_total_consecutive_losses[selected_trade_symbol] >= \
@@ -2317,13 +2330,6 @@ try:
                                 symbol_total_consecutive_losses[selected_trade_symbol] = 0
                             else:
                                 pass
-
-                        # further drawdown measures by snoozing after specific losing streak
-                        if auto_conservative_snooze_enabled:
-                            if symbol_total_consecutive_losses[selected_trade_symbol] == \
-                            auto_conservative_snooze_threshold:
-                                symbol_in_explosive_snooze_time[selected_trade_symbol] = \
-                                    time.monotonic() + explosive_mode_snooze_delay
 
                         # evaluate flipping and snoozing only for ema_rejection_setup()
                         # and key_levels_setup() because both are based on same concept
