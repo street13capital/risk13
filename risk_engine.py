@@ -193,6 +193,9 @@ momentum_ema_candles_threshold = 6
 # after the initial rejection candle pair
 # set to 3 for max twice whipsaw trades
 major_continuation_max_period = 3
+# for this setup, exit either breakeven
+# or cut loss of at multiple reward
+major_continuation_r_multiple = 5.0
 
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
@@ -374,6 +377,7 @@ symbol_in_explosive_direction = ['NULL'] * len(watchlist_symbols)
 symbol_in_explosive_snooze_time = [0] * len(watchlist_symbols)
 explosive_mode_snooze_delay = 43200 # 12h let market digest move
 symbol_major_rejection_direction = [0] * len(watchlist_symbols)
+symbol_profit_taking_multiple = [0] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -1159,7 +1163,7 @@ def major_rejection_check(symbol, symbol_index):
         latest_candles[1][4] < current_emas_for_symbols[symbol]['ema78']:
             symbol_major_rejection_direction[symbol_index] = 0
     elif symbol_major_rejection_direction[symbol_index] > 0:
-        if latest_candles[1][4] > current_bollinger_for_symbols[symbol]['upper'] or \ 
+        if latest_candles[1][4] > current_bollinger_for_symbols[symbol]['upper'] or \
         latest_candles[1][4] > current_emas_for_symbols[symbol]['ema78']:
             symbol_major_rejection_direction[symbol_index] = 0
 
@@ -2308,8 +2312,10 @@ try:
                     print('[BREAKEVEN TRIGGERED]')
 
                 # profit stop handling except when symbol in explosive mode
+                # or when there is a multiple reward profit taking mode
                 if profit_stop and not positions_already_flattened and \
-                not symbol_in_explosive_mode[index]:
+                not symbol_in_explosive_mode[index] and \
+                symbol_profit_taking_multiple[index] == 0:
                     for threshold in profit_setting:
                         if (trade_peak_profit[index] >= (threshold * trade_risk_amount)) \
                         and (symbol_total_profit \
@@ -2320,15 +2326,27 @@ try:
                             break
 
                 # protective stop handling except when symbol in explosive mode
+                # or when there is a multiple reward profit taking mode
                 if protective_stop and not positions_already_flattened and \
-                not symbol_in_explosive_mode[index]:
+                not symbol_in_explosive_mode[index] and \
+                symbol_profit_taking_multiple[index] == 0:
                     for threshold in protective_setting:
                         if (trade_peak_profit[index] >= (threshold[0] * trade_risk_amount)) \
                         and (symbol_total_profit \
                         <= (trade_peak_profit[index] - (threshold[1] * trade_risk_amount))):
                             flatten_all_positions(trade_symbol[0])
+                            positions_already_flattened = True
                             print(f'[{threshold[0]}R STOP TRIGGERED]')
                             break
+
+                # handling for specific reward multiple profit taking mode
+                if symbol_profit_taking_multiple[selected_trade_symbol] != 0:
+                    if symbol_total_profit >= \
+                    symbol_profit_taking_multiple[selected_trade_symbol] * trade_risk_amount:
+                        flatten_all_positions(trade_symbol[0])
+                        positions_already_flattened = True
+                        print('[REWARD STOP TRIGGERED]')
+                        symbol_profit_taking_multiple[selected_trade_symbol] = 0
 
                 # profit and protective stops explosive mode handling exit on losing 13ema
                 # use tick data from the start of while loop to efficiently and quickly exit
@@ -2338,10 +2356,12 @@ try:
                     if symbol_in_explosive_direction[index] == 'UP' and \
                     tick.bid < current_emas_for_symbols[trade_symbol[0]]['ema13']:
                         flatten_all_positions(trade_symbol[0])
+                        positions_already_flattened = True
                         print('[EXPLOSIVE STOP TRIGGERED]')
                     elif symbol_in_explosive_direction[index] == 'DOWN' and \
                     tick.ask > current_emas_for_symbols[trade_symbol[0]]['ema13']:
                         flatten_all_positions(trade_symbol[0])
+                        positions_already_flattened = True
                         print('[EXPLOSIVE STOP TRIGGERED]')
 
         # 11) handle trade entry detection and followup actions
@@ -2388,6 +2408,11 @@ try:
                         account_balance_history[selected_trade_symbol].append(account.balance)
                         closed_trade_pnl = account_balance_history[selected_trade_symbol][-1] \
                             - account_balance_history[selected_trade_symbol][-2]
+
+                        # quickly reset the reward multiple profit taking mode because
+                        # such a trade exit could be by cutting loss or breakeven stop
+                        if symbol_profit_taking_multiple[selected_trade_symbol] != 0:
+                            if symbol_profit_taking_multiple[selected_trade_symbol] = 0
 
                         # switch to and stay on light trading on a loss and revert to
                         # normal sizing on a win because wins and losses tend to cluster
@@ -2663,6 +2688,11 @@ try:
                                 ['ema_breakout_setup', 'sma_reversion_setup']:
                                     breakout_pre_trade_balance[selected_trade_symbol] = \
                                         account.balance
+                                # set up special exit mode for major continuation setup
+                                if latest_trade_for_symbols[default_trade_symbol] == \
+                                'major_continuation_setup':
+                                    symbol_profit_taking_multiple[selected_trade_symbol] = \
+                                        major_continuation_r_multiple
                                 trade_position_open[selected_trade_symbol] = True
 
                         if log_auto_trade_signals:
