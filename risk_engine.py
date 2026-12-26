@@ -139,7 +139,7 @@ if auto_conservative_snooze_enabled:
 auto_handling_explosive_mode = True
 # protective 12h delay after exit
 # to let market digest huge move
-explosive_mode_snooze_delry = 43200
+explosive_mode_snooze_delay = 43200
 
 # including heuristics to flip strategy
 # when there are consecutive trade losses
