@@ -1174,7 +1174,7 @@ def major_rejection_check(symbol, symbol_index):
     elif symbol_major_rejection_direction[symbol_index] > 0:
         symbol_major_rejection_direction[symbol_index] -= 1
     
-def major_continuation_setup(symbol):
+def major_continuation_setup(symbol_index):
     # breakdown failed setup
     # jump into the sea but
     # bounce back strongly
@@ -1188,10 +1188,10 @@ def major_continuation_setup(symbol):
     # just test for 44ema and iterate from there
     # if too strict will miss the setup to iterate
 
-    if symbol_major_rejection_direction[symbol] < 0:
+    if symbol_major_rejection_direction[symbol_index] < 0:
         if latest_candles[1][4] > current_emas_for_symbols[symbol]['ema44']:
             return 'BUY'
-    elif symbol_major_rejection_direction[symbol] > 0:
+    elif symbol_major_rejection_direction[symbol_index] > 0:
         if latest_candles[1][4] < current_emas_for_symbols[symbol]['ema44']:
             return 'SELL'
     else:
@@ -2588,7 +2588,7 @@ try:
 
                     # first, check for the uncommon major_continuation_setup with
                     # rejection of major ema and bollinger followed by quick snapback
-                    trade_entry_signal = major_continuation_setup(default_trade_symbol)
+                    trade_entry_signal = major_continuation_setup(selected_trade_symbol)
                     signal_to_execute = trade_entry_signal
                     # only sanity check on risky candles but not whipsaw range
                     # this setup aims to clear the whipsaw range if it is present
