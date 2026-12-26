@@ -368,6 +368,7 @@ symbol_in_explosive_mode = [False] * len(watchlist_symbols)
 symbol_in_explosive_direction = ['NULL'] * len(watchlist_symbols)
 symbol_in_explosive_snooze_time = [0] * len(watchlist_symbols)
 explosive_mode_snooze_delay = 43200 # 12h let market digest move
+symbol_major_rejection_direction = ['NULL'] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -1121,6 +1122,68 @@ def key_levels_setup(symbol):
         return key_levels_setup_signal
     else:
         return 'WAIT'
+
+def major_rejection_check(symbol, symbol_index):
+    # need to detect the failed breakdown first
+    # for the major continuation setup signal
+
+    # need to update back global variable
+    global symbol_major_rejection_direction
+
+    # do the uptrend direction check first
+    if latest_candles[0][4] < previous_bollinger_for_symbols[symbol]['lower'] and \
+    latest_candles[1][4] > current_bollinger_for_symbols[symbol]['lower']:
+        if latest_candles[0][4] < previous_emas_for_symbols[symbol]['ema78'] and \
+        latest_candles[1][4] > current_emas_for_symbols[symbol]['ema78']:
+            if previous_emas_for_symbols[symbol]['slope78'] > 0:
+                symbol_major_rejection_direction[symbol_index] = 'DOWN'
+
+    # then do the downtrend direction check
+    if latest_candles[0][4] > previous_bollinger_for_symbols[symbol]['upper'] and \
+    latest_candles[1][4] < current_bollinger_for_symbols[symbol]['upper']:
+        if latest_candles[0][4] > previous_emas_for_symbols[symbol]['ema78'] and \
+        latest_candles[1][4] < current_emas_for_symbols[symbol]['ema78']:
+            if previous_emas_for_symbols[symbol]['slope78'] < 0:
+                symbol_major_rejection_direction[symbol_index] = 'UP'
+
+    # finally do invalidation of the states
+    if symbol_major_rejection_direction[symbol_index] == 'DOWN':
+        if latest_candles[1][4] < current_bollinger_for_symbols[symbol]['lower'] or \
+        latest_candles[1][4] < current_emas_for_symbols[symbol]['ema78']:
+            symbol_major_rejection_direction[symbol_index] = 'NULL'
+
+    if symbol_major_rejection_direction[symbol_index] == 'UP':
+        if latest_candles[1][4] > current_bollinger_for_symbols[symbol]['upper'] or \ 
+        latest_candles[1][4] > current_emas_for_symbols[symbol]['ema78']:
+            symbol_major_rejection_direction[symbol_index] = 'NULL'
+
+def major_continuation_setup(symbol):
+    # breakdown failed setup
+    # jump into the sea but
+    # bounce back strongly
+
+    set_of_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 7)
+    if set_of_candles is not None and len(set_of_candles) == 7:
+        if set_of_candles[0][0] > set_of_candles[-1][0]:
+            set_of_candles = set_of_candles[::-1]
+
+    # first check in the last 6 candles if there if a breakdown and recovery
+    # of lower bollinger boundary and 78ema simultaneously factoring tilt
+    # 7th candle is the current unclosed candle that just opened, ignore
+
+    major_breakdown_rejection = False
+    for n in [0, 1, 2, 3, 4]:
+        first_candle_open = set_of_candles[n][1]
+        first_candle_high = set_of_candles[n][2]
+        first_candle_low = set_of_candles[n][3]
+        first_candle_close = set_of_candles[n][4]
+        second_candle_open = set_of_candles[n+1][1]
+        second_candle_high = set_of_candles[n+1][2]
+        second_candle_low = set_of_candles[n+1][3]
+        second_candle_close = set_of_candles[n+1][4]
+
+    pass
 
 def price_in_whipsaw_range(symbol):
     # detect if price is in potential whipsaw range
@@ -2301,6 +2364,9 @@ try:
                 # counting for momentum candles before if block because
                 # the counting should continue even with open position
                 momentum_count(default_trade_symbol)
+
+                # detection for rejection here for major rejection setup
+                major_rejection_check(default_trade_symbol, selected_trade_symbol)
 
                 positions = mt5.positions_get(symbol=default_trade_symbol)
                 if (positions is None or len(positions) == 0) and remote_enable_auto_trading:
