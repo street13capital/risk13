@@ -191,10 +191,10 @@ momentum_ema_candles_threshold = 6
 
 # max period for major continuation signal
 # after the initial rejection candle pair
-# set to 3 for max twice whipsaw trades
-major_continuation_max_period = 3
-# for this setup, exit either breakeven
-# or cut loss or at a multiple reward
+# set to 4 for max twice whipsaw trades
+major_continuation_max_period = 4
+# for this setup, exit either at breakeven
+# or at cut loss or at a multiple reward
 major_continuation_r_multiple = 5.0
 
 # set some min acct amount for auto trade
@@ -1141,18 +1141,24 @@ def major_rejection_check(symbol, symbol_index):
 
     # check if a breakdown and recovery of lower bollinger boundary and
     # 78ema simultaneously, factoring tilt to be in the same direction
+    # check first candle open above and close below as strict condition
+    # if that is too strict, can iterate as new trade setup data appears
 
     # do the uptrend direction check first
-    if latest_candles[0][4] < previous_bollinger_for_symbols[symbol]['lower'] and \
+    if latest_candles[0][1] > previous_bollinger_for_symbols[symbol]['lower'] and \
+    latest_candles[0][4] < previous_bollinger_for_symbols[symbol]['lower'] and \
     latest_candles[1][4] > current_bollinger_for_symbols[symbol]['lower']:
-        if latest_candles[0][4] < previous_emas_for_symbols[symbol]['ema78'] and \
+        if latest_candles[0][1] > previous_emas_for_symbols[symbol]['ema78'] and \
+        latest_candles[0][4] < previous_emas_for_symbols[symbol]['ema78'] and \
         latest_candles[1][4] > current_emas_for_symbols[symbol]['ema78']:
             if previous_emas_for_symbols[symbol]['slope78'] > 0:
                 symbol_major_rejection_direction[symbol_index] = -major_continuation_max_period - 1
     # then do the downtrend direction check
-    elif latest_candles[0][4] > previous_bollinger_for_symbols[symbol]['upper'] and \
+    elif latest_candles[0][1] < previous_bollinger_for_symbols[symbol]['upper'] and \
+    latest_candles[0][4] > previous_bollinger_for_symbols[symbol]['upper'] and \
     latest_candles[1][4] < current_bollinger_for_symbols[symbol]['upper']:
-        if latest_candles[0][4] > previous_emas_for_symbols[symbol]['ema78'] and \
+        if latest_candles[0][1] < previous_emas_for_symbols[symbol]['ema78'] and \
+        latest_candles[0][4] > previous_emas_for_symbols[symbol]['ema78'] and \
         latest_candles[1][4] < current_emas_for_symbols[symbol]['ema78']:
             if previous_emas_for_symbols[symbol]['slope78'] < 0:
                 symbol_major_rejection_direction[symbol_index] = 1 + major_continuation_max_period
@@ -1183,6 +1189,7 @@ def major_continuation_setup(symbol_index):
     global symbol_major_rejection_direction
 
     # rejected going down check for up signal
+    # rejected going up check for down signal
     # the 2 trade samples observed broke both
     # 44ema 13ema at the same time, in this case
     # just test for 44ema and iterate from there
@@ -2348,8 +2355,7 @@ try:
                         flatten_all_positions(trade_symbol[0])
                         positions_already_flattened = True
                         print(f'[{symbol_profit_taking_multiple[index]}R STOP TRIGGERED]')
-                        # reset here first though it'll reset at P&L accounting section
-                        symbol_profit_taking_multiple[index] = 0
+                        # the profit taking mode will be reset at P&L accounting section
 
                 # profit and protective stops explosive mode handling exit on losing 13ema
                 # use tick data from the start of while loop to efficiently and quickly exit
@@ -2396,7 +2402,7 @@ try:
                 # the counting should continue even with open position
                 momentum_count(default_trade_symbol)
 
-                # detection for rejection here for major rejection setup
+                # detection for rejection here for major continuation setup
                 major_rejection_check(default_trade_symbol, selected_trade_symbol)
 
                 positions = mt5.positions_get(symbol=default_trade_symbol)
@@ -2590,7 +2596,7 @@ try:
                     # rejection of major ema and bollinger followed by quick snapback
                     trade_entry_signal = major_continuation_setup(selected_trade_symbol)
                     signal_to_execute = trade_entry_signal
-                    # only sanity check on risky candles but not whipsaw range
+                    # only do sanity check on risky candles but not whipsaw range
                     # this setup aims to clear the whipsaw range if it is present
                     if previous_candles_are_risky(default_trade_symbol, signal_to_execute):
                         trade_entry_signal = 'WAIT'
@@ -2655,8 +2661,8 @@ try:
                                         entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
-                        # check if valid trading window for symbol and
-                        # if still in post explosive mode snooze period
+                        # check if valid trading window for symbol and if still
+                        # in post explosive mode or deep drawdown snooze period
                         if enable_auto_trade_place_trades and \
                         valid_trading_window(default_trade_symbol) and \
                         time.monotonic() > symbol_in_explosive_snooze_time[selected_trade_symbol]:
@@ -2691,7 +2697,7 @@ try:
                                 ['ema_breakout_setup', 'sma_reversion_setup']:
                                     breakout_pre_trade_balance[selected_trade_symbol] = \
                                         account.balance
-                                # set up special exit mode for major continuation setup
+                                # initiate special exit mode for major continuation setup
                                 if latest_trade_for_symbols[default_trade_symbol] == \
                                 'major_continuation_setup':
                                     symbol_profit_taking_multiple[selected_trade_symbol] = \
