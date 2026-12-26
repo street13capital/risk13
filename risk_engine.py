@@ -137,9 +137,9 @@ if auto_conservative_snooze_enabled:
 # to let the market digest the huge move
 # and avoid whispaws in the interim
 auto_handling_explosive_mode = True
-# variable is defined in later section
-# after watchlist_symbols is defined
-# explosive_mode_snooze_delay
+# protective 12h delay after exit
+# to let market digest huge move
+explosive_mode_snooze_delry = 43200
 
 # including heuristics to flip strategy
 # when there are consecutive trade losses
@@ -252,6 +252,9 @@ else:
 # the current market volatility
 # trade, daily, weekly risks same
 auto_adjust_volatility = True
+# explosive mode overrides this
+if auto_handling_explosive_mode:
+    auto_adjust_volatility = True
 
 # range multiplier optional setting
 # for heightened or tightened range
@@ -375,7 +378,6 @@ symbol_total_consecutive_losses = [0] * len(watchlist_symbols)
 symbol_in_explosive_mode = [False] * len(watchlist_symbols)
 symbol_in_explosive_direction = ['NULL'] * len(watchlist_symbols)
 symbol_in_explosive_snooze_time = [0] * len(watchlist_symbols)
-explosive_mode_snooze_delay = 43200 # 12h let market digest move
 symbol_major_rejection_direction = [0] * len(watchlist_symbols)
 symbol_profit_taking_multiple = [0] * len(watchlist_symbols)
 
@@ -1180,7 +1182,7 @@ def major_rejection_check(symbol, symbol_index):
     elif symbol_major_rejection_direction[symbol_index] > 0:
         symbol_major_rejection_direction[symbol_index] -= 1
     
-def major_continuation_setup(symbol_index):
+def major_continuation_setup(symbol, symbol_index):
     # breakdown failed setup
     # jump into the sea but
     # bounce back strongly
@@ -2348,8 +2350,9 @@ try:
 
                 # handling for specific reward multiple profit taking mode thus
                 # above profit and protective stops have skip condition if != 0
-                if symbol_profit_taking_multiple[index] != 0 and \
-                (profit_stop or protective_stop) and not positions_already_flattened:
+                # except when in explosive mode that will override as the exit
+                if (profit_stop or protective_stop) and not positions_already_flattened and \
+                not symbol_in_explosive_mode[index] and symbol_profit_taking_multiple[index] != 0:
                     if symbol_total_profit >= \
                     symbol_profit_taking_multiple[index] * trade_risk_amount:
                         flatten_all_positions(trade_symbol[0])
@@ -2410,18 +2413,19 @@ try:
 
                     # if no position when state has position means position closed
                     # thus collect P&L data for auto-trading heuristics input
+                    # as well as managing drawdown using betting strategy
                     # mt5-mac package has history function but doesn't work
                     if trade_position_open[selected_trade_symbol]:
                         trade_position_open[selected_trade_symbol] = False
+                        # quickly reset the reward multiple profit taking mode because
+                        # such a trade exit could be by cutting loss or breakeven stop
+                        # reaching here means that the position has already closed
+                        symbol_profit_taking_multiple[selected_trade_symbol] = 0
+
                         account = mt5.account_info() # positions might cut from earlier call
                         account_balance_history[selected_trade_symbol].append(account.balance)
                         closed_trade_pnl = account_balance_history[selected_trade_symbol][-1] \
                             - account_balance_history[selected_trade_symbol][-2]
-
-                        # quickly reset the reward multiple profit taking mode because
-                        # such a trade exit could be by cutting loss or breakeven stop
-                        # reaching here means that the position is already closed
-                        symbol_profit_taking_multiple[selected_trade_symbol] = 0
 
                         # switch to and stay on light trading on a loss and revert to
                         # normal sizing on a win because wins and losses tend to cluster
@@ -2594,7 +2598,8 @@ try:
 
                     # first, check for the uncommon major_continuation_setup with
                     # rejection of major ema and bollinger followed by quick snapback
-                    trade_entry_signal = major_continuation_setup(selected_trade_symbol)
+                    trade_entry_signal = \
+                        major_continuation_setup(default_trade_symbol, selected_trade_symbol)
                     signal_to_execute = trade_entry_signal
                     # only do sanity check on risky candles but not whipsaw range
                     # this setup aims to clear the whipsaw range if it is present
