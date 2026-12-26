@@ -194,7 +194,7 @@ momentum_ema_candles_threshold = 6
 # set to 3 for max twice whipsaw trades
 major_continuation_max_period = 3
 # for this setup, exit either breakeven
-# or cut loss of at multiple reward
+# or cut loss or at a multiple reward
 major_continuation_r_multiple = 5.0
 
 # set some min acct amount for auto trade
@@ -2339,14 +2339,17 @@ try:
                             print(f'[{threshold[0]}R STOP TRIGGERED]')
                             break
 
-                # handling for specific reward multiple profit taking mode
-                if symbol_profit_taking_multiple[selected_trade_symbol] != 0:
+                # handling for specific reward multiple profit taking mode thus
+                # above profit and protective stops have skip condition if != 0
+                if symbol_profit_taking_multiple[index] != 0 and \
+                (profit_stop or protective_stop) and not positions_already_flattened:
                     if symbol_total_profit >= \
-                    symbol_profit_taking_multiple[selected_trade_symbol] * trade_risk_amount:
+                    symbol_profit_taking_multiple[index] * trade_risk_amount:
                         flatten_all_positions(trade_symbol[0])
                         positions_already_flattened = True
-                        print('[REWARD STOP TRIGGERED]')
-                        symbol_profit_taking_multiple[selected_trade_symbol] = 0
+                        print(f'[{symbol_profit_taking_multiple[index]}R STOP TRIGGERED]')
+                        # reset here first though it'll reset at P&L accounting section
+                        symbol_profit_taking_multiple[index] = 0
 
                 # profit and protective stops explosive mode handling exit on losing 13ema
                 # use tick data from the start of while loop to efficiently and quickly exit
@@ -2411,8 +2414,8 @@ try:
 
                         # quickly reset the reward multiple profit taking mode because
                         # such a trade exit could be by cutting loss or breakeven stop
-                        if symbol_profit_taking_multiple[selected_trade_symbol] != 0:
-                            if symbol_profit_taking_multiple[selected_trade_symbol] = 0
+                        # reaching here means that the position is already closed
+                        symbol_profit_taking_multiple[selected_trade_symbol] = 0
 
                         # switch to and stay on light trading on a loss and revert to
                         # normal sizing on a win because wins and losses tend to cluster
