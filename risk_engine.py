@@ -189,6 +189,11 @@ momentum_setup_candles_threshold = 10
 # another threshold on price not touching ema
 momentum_ema_candles_threshold = 6
 
+# max period for major continuation signal
+# after the initial rejection candle pair
+# set to 3 for max twice whipsaw trades
+major_continuation_max_period = 3
+
 # set some min acct amount for auto trade
 # in case infinte loop denial of service
 # when sending failed orders repeatedly
@@ -368,7 +373,7 @@ symbol_in_explosive_mode = [False] * len(watchlist_symbols)
 symbol_in_explosive_direction = ['NULL'] * len(watchlist_symbols)
 symbol_in_explosive_snooze_time = [0] * len(watchlist_symbols)
 explosive_mode_snooze_delay = 43200 # 12h let market digest move
-symbol_major_rejection_direction = ['NULL'] * len(watchlist_symbols)
+symbol_major_rejection_direction = [0] * len(watchlist_symbols)
 
 # define major forex pairs for detection and stop loss calculation
 FOREX_PAIRS = ['EURUSD', 'USDJPY', 'GBPUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD']  
@@ -1130,60 +1135,63 @@ def major_rejection_check(symbol, symbol_index):
     # need to update back global variable
     global symbol_major_rejection_direction
 
+    # check if a breakdown and recovery of lower bollinger boundary and
+    # 78ema simultaneously, factoring tilt to be in the same direction
+
     # do the uptrend direction check first
     if latest_candles[0][4] < previous_bollinger_for_symbols[symbol]['lower'] and \
     latest_candles[1][4] > current_bollinger_for_symbols[symbol]['lower']:
         if latest_candles[0][4] < previous_emas_for_symbols[symbol]['ema78'] and \
         latest_candles[1][4] > current_emas_for_symbols[symbol]['ema78']:
             if previous_emas_for_symbols[symbol]['slope78'] > 0:
-                symbol_major_rejection_direction[symbol_index] = 'DOWN'
-
+                symbol_major_rejection_direction[symbol_index] = -major_continuation_max_period - 1
     # then do the downtrend direction check
-    if latest_candles[0][4] > previous_bollinger_for_symbols[symbol]['upper'] and \
+    elif latest_candles[0][4] > previous_bollinger_for_symbols[symbol]['upper'] and \
     latest_candles[1][4] < current_bollinger_for_symbols[symbol]['upper']:
         if latest_candles[0][4] > previous_emas_for_symbols[symbol]['ema78'] and \
         latest_candles[1][4] < current_emas_for_symbols[symbol]['ema78']:
             if previous_emas_for_symbols[symbol]['slope78'] < 0:
-                symbol_major_rejection_direction[symbol_index] = 'UP'
+                symbol_major_rejection_direction[symbol_index] = 1 + major_continuation_max_period
 
-    # finally do invalidation of the states
-    if symbol_major_rejection_direction[symbol_index] == 'DOWN':
+    # then do invalidation of the states
+    if symbol_major_rejection_direction[symbol_index] < 0:
         if latest_candles[1][4] < current_bollinger_for_symbols[symbol]['lower'] or \
         latest_candles[1][4] < current_emas_for_symbols[symbol]['ema78']:
-            symbol_major_rejection_direction[symbol_index] = 'NULL'
-
-    if symbol_major_rejection_direction[symbol_index] == 'UP':
+            symbol_major_rejection_direction[symbol_index] = 0
+    elif symbol_major_rejection_direction[symbol_index] > 0:
         if latest_candles[1][4] > current_bollinger_for_symbols[symbol]['upper'] or \ 
         latest_candles[1][4] > current_emas_for_symbols[symbol]['ema78']:
-            symbol_major_rejection_direction[symbol_index] = 'NULL'
+            symbol_major_rejection_direction[symbol_index] = 0
 
+    # lastly decrement state counter to invalidate the setup with time
+    # the setup only has meaning if signal appears relatively quickly
+    if symbol_major_rejection_direction[symbol_index] < 0:
+        symbol_major_rejection_direction[symbol_index] += 1
+    elif symbol_major_rejection_direction[symbol_index] > 0:
+        symbol_major_rejection_direction[symbol_index] -= 1
+    
 def major_continuation_setup(symbol):
     # breakdown failed setup
     # jump into the sea but
     # bounce back strongly
+   
+    # work with the global variable state
+    global symbol_major_rejection_direction
 
-    set_of_candles = mt5.copy_rates_from_pos(symbol, \
-        trend_bias_timeframes[selected_trade_timeframe][1], 0, 7)
-    if set_of_candles is not None and len(set_of_candles) == 7:
-        if set_of_candles[0][0] > set_of_candles[-1][0]:
-            set_of_candles = set_of_candles[::-1]
+    # rejected going down check for up signal
+    # the 2 trade samples observed broke both
+    # 44ema 13ema at the same time, in this case
+    # just test for 44ema and iterate from there
+    # if too strict will miss the setup to iterate
 
-    # first check in the last 6 candles if there if a breakdown and recovery
-    # of lower bollinger boundary and 78ema simultaneously factoring tilt
-    # 7th candle is the current unclosed candle that just opened, ignore
-
-    major_breakdown_rejection = False
-    for n in [0, 1, 2, 3, 4]:
-        first_candle_open = set_of_candles[n][1]
-        first_candle_high = set_of_candles[n][2]
-        first_candle_low = set_of_candles[n][3]
-        first_candle_close = set_of_candles[n][4]
-        second_candle_open = set_of_candles[n+1][1]
-        second_candle_high = set_of_candles[n+1][2]
-        second_candle_low = set_of_candles[n+1][3]
-        second_candle_close = set_of_candles[n+1][4]
-
-    pass
+    if symbol_major_rejection_direction[symbol] < 0:
+        if latest_candles[1][4] > current_emas_for_symbols[symbol]['ema44']:
+            return 'BUY'
+    elif symbol_major_rejection_direction[symbol] > 0:
+        if latest_candles[1][4] < current_emas_for_symbols[symbol]['ema44']:
+            return 'SELL'
+    else:
+        return 'WAIT'
 
 def price_in_whipsaw_range(symbol):
     # detect if price is in potential whipsaw range
@@ -2540,12 +2548,26 @@ try:
                     market_in_potential_whipsaw_range = \
                         price_in_whipsaw_range(default_trade_symbol)
 
+                    # archive and comment out first step on sma_reversion_setup()
+                    # because this setup is countertrend and its expectancy is bad
                     # first, check mean reversion setup to avoid entering extremes
                     # trade_entry_signal = sma_reversion_setup(default_trade_symbol)
-                    trade_entry_signal = 'WAIT' # this setup expectancy is bad, disable
+                    # trade_entry_signal = 'WAIT' # this setup expectancy is bad, disable
+                    # signal_to_execute = trade_entry_signal
+                    # if trade_entry_signal != 'WAIT':
+                    #     latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
+                    #     entry_cut_loss_multiplier = 1.0
+
+                    # first, check for the uncommon major_continuation_setup with
+                    # rejection of major ema and bollinger followed by quick snapback
+                    trade_entry_signal = major_continuation_setup(default_trade_symbol)
                     signal_to_execute = trade_entry_signal
+                    # only sanity check on risky candles but not whipsaw range
+                    # this setup aims to clear the whipsaw range if it is present
+                    if previous_candles_are_risky(default_trade_symbol, signal_to_execute):
+                        trade_entry_signal = 'WAIT'
                     if trade_entry_signal != 'WAIT':
-                        latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
+                        latest_trade_for_symbols[default_trade_symbol] = 'major_continuation_setup'
                         entry_cut_loss_multiplier = 1.0
                     else:
                         # second, check for momentum using momentum_setup() for signal
