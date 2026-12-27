@@ -1196,7 +1196,7 @@ def major_continuation_setup(symbol, symbol_index):
     # the 2 trade samples observed broke both
     # 44ema 13ema at the same time, in this case
     # just test for 44ema and iterate from there
-    # if too strict will miss the setup to iterate
+    # too strict will miss the setup to iterate
 
     if symbol_major_rejection_direction[symbol_index] < 0:
         if latest_candles[1][4] > current_emas_for_symbols[symbol]['ema44']:
@@ -1204,8 +1204,35 @@ def major_continuation_setup(symbol, symbol_index):
     elif symbol_major_rejection_direction[symbol_index] > 0:
         if latest_candles[1][4] < current_emas_for_symbols[symbol]['ema44']:
             return 'SELL'
-    else:
-        return 'WAIT'
+
+    # make another test on another trade precedent
+    # different configuration but similar intent
+    # both failed break of 2 significant levels
+    # then recapture another signficant level
+    # this is immediate no incubation period
+    # for this case it is failed break of 13ema and 44ema
+    # followed by recapture of 78ema in 2-candle sequence
+    if latest_candles[0][1] > previous_emas_for_symbols[symbol]['ema13'] and \
+    latest_candles[0][4] < previous_emas_for_symbols[symbol]['ema13'] and \
+    latest_candles[0][1] > previous_emas_for_symbols[symbol]['ema44'] and \
+    latest_candles[0][4] < previous_emas_for_symbols[symbol]['ema44'] and \
+    latest_candles[1][4] > current_emas_for_symbols[symbol]['ema13'] and \
+    latest_candles[1][4] > current_emas_for_symbols[symbol]['ema44'] and \
+    latest_candles[1][1] < current_emas_for_symbols[symbol]['ema78'] and \
+    latest_candles[1][4] > current_emas_for_symbols[symbol]['ema78']:
+        return 'BUY'
+    elif latest_candles[0][1] < previous_emas_for_symbols[symbol]['ema13'] and \
+    latest_candles[0][4] > previous_emas_for_symbols[symbol]['ema13'] and \
+    latest_candles[0][1] < previous_emas_for_symbols[symbol]['ema44'] and \
+    latest_candles[0][4] > previous_emas_for_symbols[symbol]['ema44'] and \
+    latest_candles[1][4] < current_emas_for_symbols[symbol]['ema13'] and \
+    latest_candles[1][4] < current_emas_for_symbols[symbol]['ema44'] and \
+    latest_candles[1][1] > current_emas_for_symbols[symbol]['ema78'] and \
+    latest_candles[1][4] < current_emas_for_symbols[symbol]['ema78']:
+        return 'SELL'
+
+    # return WAIT if no match for both above setups criteria
+    return 'WAIT'
 
 def price_in_whipsaw_range(symbol):
     # detect if price is in potential whipsaw range
