@@ -1295,6 +1295,8 @@ def series_of_3_tails(symbol, direction):
     # previous previous previous previous candle
 
     # define threshold to be considered a tail
+    # here do not have to be as strict as 1/3
+    # checking for 3 straight tails for intent
     tail_threshold = 0.5 # ie at halfway point
 
     set_of_candles = mt5.copy_rates_from_pos(symbol, \
@@ -1436,7 +1438,7 @@ def previous_candles_are_risky(symbol, direction):
     global breakout_loss_cooldown_enabled
 
     # define threshold to be considered a tail
-    tail_threshold = 0.5 # ie at halfway point
+    tail_threshold = 0.333 # ie at 1/3 point
 
     # now check the candle tails for rejection
     # first check previous previous closed candle
@@ -1574,7 +1576,7 @@ def previous_candles_are_risky(symbol, direction):
     reversal_candle_body_threshold = 0.786
 
     # redefine threshold to be considered a tail
-    tail_threshold = 0.5 # ie at halfway point
+    tail_threshold = 0.333 # ie at 1/3 point
 
     set_of_candles = mt5.copy_rates_from_pos(symbol, \
         trend_bias_timeframes[selected_trade_timeframe][1], 0, 5)
