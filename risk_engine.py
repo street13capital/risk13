@@ -1538,17 +1538,19 @@ def previous_candles_are_risky(symbol, direction):
     if price_breakout_bollinger_range:
         if direction == 'BUY':
             # green candle with tail on top and no longer tail below
+            # adjusted to ignore the longer tail precedent of failure
             if candle_high > candle_close >= candle_open:
                 candle_open_high_range = candle_high - candle_open
-                if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
-                and (candle_high - candle_close) > (candle_open - candle_low):
+                if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold:
+                # and (candle_high - candle_close) > (candle_open - candle_low):
                     return True
 
             # red candle with tail on top and no longer tail below
+            # adjusted to ignore the longer tail precedent of failure
             elif candle_high > candle_open > candle_close:
                 candle_close_high_range = candle_high - candle_close
-                if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
-                and (candle_high - candle_open) > (candle_close - candle_low):
+                if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold:
+                # and (candle_high - candle_open) > (candle_close - candle_low):
                     return True
 
         elif direction == 'SELL':
