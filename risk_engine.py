@@ -1424,7 +1424,8 @@ def previous_candles_are_risky(symbol, direction):
     # to detect rejections in the smaller timeframe
     # useful to avoid entering in larger timeframe
     # against developing potential trend reversal
-    # also detects a big move already made, which
+    # also detect rejections in current timeframe
+    # also detect a big move already made, which
     # increases chance of a counter-reaction move
 
     # catch-all if WAIT is given as direction
@@ -2692,6 +2693,8 @@ try:
                                         signal_to_execute = 'SELL'
                                     elif trade_entry_signal == 'SELL':
                                         signal_to_execute = 'BUY'
+                                    elif trade_entry_signal == 'WAIT':
+                                        signal_to_execute = 'WAIT'
                                 else:
                                     signal_to_execute = trade_entry_signal
                                 if market_in_potential_whipsaw_range or \
