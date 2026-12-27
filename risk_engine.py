@@ -1323,9 +1323,9 @@ def series_of_3_tails(symbol, direction):
     # previous previous previous previous candle
 
     # define threshold to be considered a tail
-    # here do not have to be as strict as 1/3
+    # here don't need be as strict as body 1/3
     # checking for 3 straight tails for intent
-    # means body less than 50% of body + tail
+    # below means body < 50% of body + tail
     tail_threshold = 0.5 # ie at halfway point
 
     set_of_candles = mt5.copy_rates_from_pos(symbol, \
@@ -2453,8 +2453,8 @@ try:
                     # mt5-mac package has history function but doesn't work
                     if trade_position_open[selected_trade_symbol]:
                         trade_position_open[selected_trade_symbol] = False
-                        # quickly reset the reward multiple profit taking mode because
-                        # such a trade exit could be by cutting loss or breakeven stop
+                        # reset the reward multiple profit taking mode here because
+                        # an exit could be by profit or cut loss or breakeven stop
                         # reaching here means that the position has already closed
                         symbol_profit_taking_multiple[selected_trade_symbol] = 0
 
