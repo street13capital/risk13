@@ -1141,10 +1141,11 @@ def major_rejection_check(symbol, symbol_index):
     # need to update back global variable
     global symbol_major_rejection_direction
 
-    # check if a breakdown and recovery of lower bollinger boundary and
+    # check for breakdown and recovery of lower bollinger boundary and
     # 78ema simultaneously, factoring tilt to be in the same direction
     # check first candle open above and close below as strict condition
     # if that is too strict, can iterate as new trade setup data appears
+    # that strict condition detects an attempt to breakdown then failed
 
     # do the uptrend direction check first
     if latest_candles[0][1] > previous_bollinger_for_symbols[symbol]['lower'] and \
@@ -1297,6 +1298,7 @@ def series_of_3_tails(symbol, direction):
     # define threshold to be considered a tail
     # here do not have to be as strict as 1/3
     # checking for 3 straight tails for intent
+    # means body less than 50% of body + tail
     tail_threshold = 0.5 # ie at halfway point
 
     set_of_candles = mt5.copy_rates_from_pos(symbol, \
@@ -1438,6 +1440,7 @@ def previous_candles_are_risky(symbol, direction):
     global breakout_loss_cooldown_enabled
 
     # define threshold to be considered a tail
+    # means body less than 33.3% of body + tail
     tail_threshold = 0.333 # ie at 1/3 point
 
     # now check the candle tails for rejection
@@ -1518,6 +1521,7 @@ def previous_candles_are_risky(symbol, direction):
 
     # third check at higher threshold combined with
     # breaking 2 standard deviation in previous close
+    # means candle body less than 78.6% of body + tail
     tail_threshold = 0.786 # has a precedent at 0.74+
 
     # override breakout loss cooldown setting to prevent
@@ -1578,6 +1582,7 @@ def previous_candles_are_risky(symbol, direction):
     reversal_candle_body_threshold = 0.786
 
     # redefine threshold to be considered a tail
+    # means body less than 33.3% of body + tail
     tail_threshold = 0.333 # ie at 1/3 point
 
     set_of_candles = mt5.copy_rates_from_pos(symbol, \
