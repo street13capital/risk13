@@ -1187,16 +1187,23 @@ def major_continuation_setup(symbol, symbol_index):
     # breakdown failed setup
     # jump into the sea but
     # bounce back strongly
-   
+  
+    # what is common for both setups here is
+    # both failed to break 44ema and 78ema
+    # and recaptured back both in somewhat
+    # different ways but intent is similar
+ 
     # work with the global variable state
     global symbol_major_rejection_direction
 
     # rejected going down check for up signal
     # rejected going up check for down signal
-    # the 2 trade samples observed broke both
+    # 2 trade samples observed recaptured both
     # 44ema 13ema at the same time, in this case
     # just test for 44ema and iterate from there
-    # too strict will miss the setup to iterate
+    # if too strict will miss the setup to iterate
+    # the recapture happens after failing to break
+    # 78ema and bollinger lower boundary as 1st step
 
     if symbol_major_rejection_direction[symbol_index] < 0:
         if latest_candles[1][4] > current_emas_for_symbols[symbol]['ema44']:
@@ -1209,9 +1216,9 @@ def major_continuation_setup(symbol, symbol_index):
     # different configuration but similar intent
     # both failed break of 2 significant levels
     # then recapture another signficant level
-    # this is immediate no incubation period
+    # this one is immediate no window period
     # for this case it is failed break of 13ema and 44ema
-    # followed by recapture of 78ema in 2-candle sequence
+    # followed by recapture of 78ema in a 2-candle sequence
     if latest_candles[0][1] > previous_emas_for_symbols[symbol]['ema13'] and \
     latest_candles[0][4] < previous_emas_for_symbols[symbol]['ema13'] and \
     latest_candles[0][1] > previous_emas_for_symbols[symbol]['ema44'] and \
