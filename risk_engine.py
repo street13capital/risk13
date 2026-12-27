@@ -119,7 +119,11 @@ auto_conservative_threshold = 4
 # setting to revert from 1/4 to 1/2 or to 1x directly
 # False will revert directly on a single win
 # True will need 2 wins to return to 1x
-revert_size_over_two_steps = False
+# reference threshold is 6 losses, defined by
+# variable auto_conservative_snooze_threshold
+# ie 6 straight losses or more revert over 2 wins
+# to avoid reverting to 1x on a false positive
+revert_size_over_two_steps = True
 
 # another pair of parameters to snooze trading
 # after hitting certain number of straight losses
@@ -2490,7 +2494,7 @@ try:
                             elif closed_trade_pnl > 0:
                                 if revert_size_over_two_steps:
                                     if symbol_total_consecutive_losses[selected_trade_symbol] >= \
-                                    auto_conservative_threshold:
+                                    auto_conservative_snooze_threshold:
                                         # let conservative trading revert 1/2 sizing first
                                         # and let light trading revert on a win later on
                                         pass
