@@ -1427,6 +1427,11 @@ def previous_candles_are_risky(symbol, direction):
     # also detects a big move already made, which
     # increases chance of a counter-reaction move
 
+    # catch-all if WAIT is given as direction
+    # then assume to be risky since no signal
+    if direction == 'WAIT':
+        return True
+
     global latest_candles
 
     # before checking the candle tails, make the
@@ -2631,7 +2636,7 @@ try:
                     market_in_potential_whipsaw_range = \
                         price_in_whipsaw_range(default_trade_symbol)
 
-                    # archive and comment out first step on sma_reversion_setup()
+                    # archive out the original first step on sma_reversion_setup()
                     # because this setup is countertrend and its expectancy is bad
                     # first, check mean reversion setup to avoid entering extremes
                     # trade_entry_signal = sma_reversion_setup(default_trade_symbol)
@@ -2641,8 +2646,8 @@ try:
                     #     latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
                     #     entry_cut_loss_multiplier = 1.0
 
-                    # first, check for the uncommon major_continuation_setup with
-                    # rejection of major ema and bollinger followed by quick snapback
+                    # first, check for the uncommon major_continuation_setup() with
+                    # rejection of major levels followed by snapback to another level
                     trade_entry_signal = \
                         major_continuation_setup(default_trade_symbol, selected_trade_symbol)
                     signal_to_execute = trade_entry_signal
