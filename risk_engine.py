@@ -2312,7 +2312,7 @@ try:
                     'Momentum count:  (' + str(total_continuous_candles[default_trade_symbol]) + \
                     ', ' + str(ema_continous_candles_count) + ')\n' + 'Breakout loss:   ' + \
                     str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
-                    'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
+                    'Rejection loss:  ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  (' + str(snooze_minutes_left) + ', ' + \
                     str(long_snooze_minutes_left) + ')\n' + \
                     'Reverse signal:  ' + \
