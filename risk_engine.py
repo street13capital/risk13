@@ -2709,8 +2709,8 @@ try:
                                 if market_in_potential_whipsaw_range or \
                                 previous_candles_are_risky(default_trade_symbol, \
                                 adjusted_trade_entry_signal):
-                                    adjusted_trade_entry_signal = 'WAIT'
-                                if adjusted_trade_entry_signal != 'WAIT':
+                                    trade_entry_signal = 'WAIT'
+                                if trade_entry_signal != 'WAIT':
                                     latest_trade_for_symbols[default_trade_symbol] = \
                                         'ema_rejection_setup'
                                     signal_to_execute = adjusted_trade_entry_signal
