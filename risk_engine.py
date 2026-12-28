@@ -142,8 +142,12 @@ if auto_conservative_snooze_enabled:
 # and avoid whispaws in the interim
 auto_handling_explosive_mode = True
 # protective 12h delay after exit
-# to let market digest huge move
-explosive_mode_snooze_delay = 43200
+# to let market digest large move
+# 12h is based on 5-min timeframe
+# if 30-min timeframe will be 24h
+# for 1-min timeframe will be 6h
+# variable adjusted at later section
+explosive_mode_snooze_delay = 86400
 
 # including heuristics to flip strategy
 # when there are consecutive trade losses
@@ -327,7 +331,9 @@ elif selected_trade_timeframe == 1:
     timeframe_multiplier = five_minute_tf_multiplier
 elif selected_trade_timeframe == 2:
     timeframe_multiplier = thirty_minute_tf_multiplier
+
 trade_risk_percentage *= timeframe_multiplier
+explosive_mode_snooze_delay *= timeframe_multiplier
 
 # define symbols with their parameters
 # - lot size ratio relative to capital
