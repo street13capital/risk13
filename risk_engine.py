@@ -2651,46 +2651,45 @@ try:
                     # because this setup is countertrend and its expectancy is bad
                     # first, check mean reversion setup to avoid entering extremes
                     # trade_entry_signal = sma_reversion_setup(default_trade_symbol)
-                    # trade_entry_signal = 'WAIT' # this setup expectancy is bad, disable
-                    # signal_to_execute = trade_entry_signal
                     # if trade_entry_signal != 'WAIT':
                     #     latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
+                    #     signal_to_execute = trade_entry_signal
                     #     entry_cut_loss_multiplier = 1.0
 
                     # first, check for the uncommon major_continuation_setup() with
                     # rejection of major levels followed by snapback to another level
                     trade_entry_signal = \
                         major_continuation_setup(default_trade_symbol, selected_trade_symbol)
-                    signal_to_execute = trade_entry_signal
                     # only do sanity check on risky candles but not whipsaw range
                     # this setup aims to clear the whipsaw range if it is present
-                    if previous_candles_are_risky(default_trade_symbol, signal_to_execute):
+                    if previous_candles_are_risky(default_trade_symbol, trade_entry_signal):
                         trade_entry_signal = 'WAIT'
                     if trade_entry_signal != 'WAIT':
                         latest_trade_for_symbols[default_trade_symbol] = 'major_continuation_setup'
+                        signal_to_execute = trade_entry_signal
                         entry_cut_loss_multiplier = 1.0
                     else:
                         # second, check for momentum using momentum_setup() for signal
                         # this setup detects a strong directional trend to trade it
                         trade_entry_signal = momentum_setup(default_trade_symbol)
-                        signal_to_execute = trade_entry_signal
                         if market_in_potential_whipsaw_range or \
-                        previous_candles_are_risky(default_trade_symbol, signal_to_execute):
+                        previous_candles_are_risky(default_trade_symbol, trade_entry_signal):
                             trade_entry_signal = 'WAIT'
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
+                            signal_to_execute = trade_entry_signal
                             entry_cut_loss_multiplier = 1.0
                         else:
                             # third, check the smaller period ema_breakout_setup() for signal
                             # this setup detects trend continuation post ema_rejection_setup()
                             trade_entry_signal = ema_breakout_setup(default_trade_symbol)
-                            signal_to_execute = trade_entry_signal
                             if market_in_potential_whipsaw_range or \
-                            previous_candles_are_risky(default_trade_symbol, signal_to_execute):
+                            previous_candles_are_risky(default_trade_symbol, trade_entry_signal):
                                 trade_entry_signal = 'WAIT'
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
                                     'ema_breakout_setup'
+                                signal_to_execute = trade_entry_signal
                                 entry_cut_loss_multiplier = 1.0
                             else:
                                 # fourth, check bigger period ema_rejection_setup() for signal
@@ -2700,20 +2699,21 @@ try:
                                 # before running through trade filter for risky entry
                                 if auto_trade_reverse_signals[selected_trade_symbol]:
                                     if trade_entry_signal == 'BUY':
-                                        signal_to_execute = 'SELL'
+                                        adjusted_trade_entry_signal = 'SELL'
                                     elif trade_entry_signal == 'SELL':
-                                        signal_to_execute = 'BUY'
+                                        adjusted_trade_entry_signal = 'BUY'
                                     elif trade_entry_signal == 'WAIT':
-                                        signal_to_execute = 'WAIT'
+                                        adjusted_trade_entry_signal = 'WAIT'
                                 else:
-                                    signal_to_execute = trade_entry_signal
+                                    adjusted_trade_entry_signal = trade_entry_signal
                                 if market_in_potential_whipsaw_range or \
                                 previous_candles_are_risky(default_trade_symbol, \
-                                signal_to_execute):
-                                    trade_entry_signal = 'WAIT'
-                                if trade_entry_signal != 'WAIT':
+                                adjusted_trade_entry_signal):
+                                    adjusted_trade_entry_signal = 'WAIT'
+                                if adjusted_trade_entry_signal != 'WAIT':
                                     latest_trade_for_symbols[default_trade_symbol] = \
                                         'ema_rejection_setup'
+                                    signal_to_execute = adjusted_trade_entry_signal
                                     entry_cut_loss_multiplier = 1.0
                                 elif False:
                                     # disabled. this setup does not seem to have an edge,
@@ -2722,10 +2722,10 @@ try:
                                     # that setup detects price moving between key price levels
                                     trade_entry_signal = \
                                         key_levels_setup(default_trade_symbol)
-                                    signal_to_execute = trade_entry_signal
                                     if trade_entry_signal != 'WAIT':
                                         latest_trade_for_symbols[default_trade_symbol] = \
                                             'key_levels_setup'
+                                        signal_to_execute = trade_entry_signal
                                         entry_cut_loss_multiplier = 1.0
 
                     if trade_entry_signal != 'WAIT':
