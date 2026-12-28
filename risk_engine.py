@@ -315,7 +315,7 @@ trend_bias_timeframes = [('1-min', mt5.TIMEFRAME_M1, 60),
 # at the moment not providing option to
 # switch timeframe while running to avoid
 # changing trading plan because of market.
-selected_trade_timeframe = 1
+selected_trade_timeframe = 0
 
 # multiplier to adjust stops and trade risk
 one_minute_tf_multiplier = 0.25
