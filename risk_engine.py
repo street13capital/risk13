@@ -1562,7 +1562,41 @@ def previous_candles_are_risky(symbol, direction):
         else:
             # if there is not a series of 3 tails,
             # risky because of rejection intention
-            # end check and return risky immediately
+            # end check and return risky BUT AFTER
+            # doing another sanity check that there
+            # isn't an immediate previous tail that
+            # negates that previous previous tail
+
+            if direction == 'SELL':
+                # green candle with tail on top and no longer tail below
+                if candle_high > candle_close >= candle_open:
+                    candle_open_high_range = candle_high - candle_open
+                    if ((candle_close - candle_open) / candle_open_high_range) < tail_threshold \
+                    and (candle_high - candle_close) > (candle_open - candle_low):
+                        return False
+
+                # red candle with tail on top and no longer tail below
+                elif candle_high > candle_open > candle_close:
+                    candle_close_high_range = candle_high - candle_close
+                    if ((candle_open - candle_close) / candle_close_high_range) < tail_threshold \
+                    and (candle_high - candle_open) > (candle_close - candle_low):
+                        return False
+
+            elif direction == 'BUY':
+                # red candle with tail below and no longer tail above
+                if candle_low < candle_close <= candle_open:
+                    candle_open_low_range = candle_open - candle_low
+                    if ((candle_open - candle_close) / candle_open_low_range) < tail_threshold \
+                    and (candle_close - candle_low) > (candle_high - candle_open):
+                        return False
+
+                # green candle with tail below and no longer tail above
+                elif candle_low < candle_open < candle_close:
+                    candle_close_low_range = candle_close - candle_low
+                    if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
+                    and (candle_open - candle_low) > (candle_high - candle_close):
+                        return False
+
             return True
 
     # third check at higher threshold combined with
