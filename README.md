@@ -4,7 +4,6 @@
 [Risk 13 x EURUSD]
 Maximum: 12346.56
 Current: 11776.42
-Equity:  11686.11
 P&L:     -90.31
 Size:    3.0
 Bias:    BULLISH
