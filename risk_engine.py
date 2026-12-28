@@ -1258,7 +1258,7 @@ def price_in_whipsaw_range(symbol):
     global key_levels_value_for_symbols
     global latest_candles
 
-    key_levels_distance_stop_loss_multiplier = 0.618
+    key_levels_distance_stop_loss_multiplier = 0.382
     if abs(latest_candles[1][4] - key_levels_value_for_symbols[symbol]) < \
     (key_levels_distance_stop_loss_multiplier * default_stop_loss_pips):
         return True
