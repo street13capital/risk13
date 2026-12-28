@@ -2290,6 +2290,9 @@ try:
                         key_levels_text = '-'
                     snooze_minutes_left = max(0, \
                         round((symbol_snooze_time[selected_trade_symbol] - time.monotonic()) / 60))
+                    long_snooze_minutes_left = max(0, \
+                        round((symbol_in_explosive_snooze_time[selected_trade_symbol] - \
+                        time.monotonic()) / 60))
                     if symbol_total_consecutive_losses[selected_trade_symbol] >= \
                     auto_conservative_threshold:
                         light_trading_enabled_text = 'At 25%' 
@@ -2310,7 +2313,8 @@ try:
                     ', ' + str(ema_continous_candles_count) + ')\n' + 'Breakout loss:   ' + \
                     str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     'Straight losses: ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes:  ' + str(snooze_minutes_left) + '\n' + \
+                    '\n' + 'Snooze minutes:  (' + str(snooze_minutes_left) + ', ' + \
+                    str(long_snooze_minutes_left) + ')\n' + \
                     'Reverse signal:  ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
                     'Light trading:   ' + light_trading_enabled_text + '\n' + \
