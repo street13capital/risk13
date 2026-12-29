@@ -2853,10 +2853,15 @@ try:
                 key_ready = False
 
             if key_ready:
-                if platform.system() == 'Darwin':
-                    key_pressed = sys.stdin.read(1).lower()
-                elif platform.system() == 'Windows':
-                    key_pressed = msvcrt.getch().decode().lower()
+                try:
+                    if platform.system() == 'Darwin':
+                        key_pressed = sys.stdin.read(1).lower()
+                    elif platform.system() == 'Windows':
+                        key_pressed = msvcrt.getch().decode().lower()
+                except:
+                    # failsafe for non-standard keys for eg
+                    # the arrow keys fail on Windows path
+                    key_pressed = 'NULL'
 
                 lot_size = next_trade_size 
 
