@@ -191,6 +191,10 @@ flexible_price_zone_change = True
 # chance of failure may be higher than baseline
 # both setups sharp moves attract same traders
 breakout_loss_cooldown_enabled = True
+# another variable to store reversing
+# of signal for ema_breakout_setup()
+# defined later in the code
+# breakout_reverse_signals
 
 # threshold to trigger momentum setup signal
 momentum_setup_candles_threshold = 10
@@ -381,6 +385,7 @@ account_balance_history = [[] for _ in range(len(watchlist_symbols))]
 symbol_snooze_time = [0] * len(watchlist_symbols)
 breakout_pre_trade_balance = [0] * len(watchlist_symbols)
 have_breakout_loss_recently = [False] * len(watchlist_symbols)
+breakout_reverse_signals = [False] * len(watchlist_symbols)
 symbol_consecutive_losses = [0] * len(watchlist_symbols)
 auto_trade_reverse_signals = [True] * len(watchlist_symbols)
 auto_trade_snooze_seed_delay = [4800 * timeframe_multiplier] * len(watchlist_symbols)
@@ -480,9 +485,10 @@ if swing_trading_mode:
     enable_auto_trade_place_trades = False
     auto_trade_heuristics_switch = False
     auto_trade_snooze_enabled = False
-    auto_trade_reverse_signals = [False] * len(watchlist_symbols) 
+    auto_trade_reverse_signals = [False] * len(watchlist_symbols)
     aggressive_expanding_universe = False
     breakout_loss_cooldown_enabled = False
+    breakout_reverse_signals = [False] * len(watchlist_symbols)
 
 # how often to check account status
 # and floating p&l plus positions
@@ -2028,6 +2034,7 @@ if os.path.exists(market_state_file):
         auto_trade_reverse_signals_state, \
         symbol_consecutive_losses_state, \
         have_breakout_loss_recently_state, \
+        breakout_reverse_signals_state, \
         symbol_snooze_time_state, \
         auto_trade_snooze_seed_delay_state, \
         total_continuous_candles_text_state, \
@@ -2045,6 +2052,10 @@ if os.path.exists(market_state_file):
             have_breakout_loss_recently[selected_trade_symbol] = True
         elif have_breakout_loss_recently_state == 'False':
             have_breakout_loss_recently[selected_trade_symbol] = False
+        if breakout_reverse_signals_state == 'True':
+            breakout_reverse_signals[selected_trade_symbol] = True
+        elif breakout_reverse_signals_state == 'False':
+            breakout_reverse_signals[selected_trade_symbol] = False
         symbol_snooze_time[selected_trade_symbol] = float(symbol_snooze_time_state) 
         auto_trade_snooze_seed_delay[selected_trade_symbol] = \
             float(auto_trade_snooze_seed_delay_state)
@@ -2371,8 +2382,9 @@ try:
                     'Rejection loss:  ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
                     '\n' + 'Snooze minutes:  (' + str(snooze_minutes_left) + ', ' + \
                     str(long_snooze_minutes_left) + ')\n' + \
-                    'Reverse signal:  ' + \
-                    str(auto_trade_reverse_signals[selected_trade_symbol]) + '\n' + \
+                    'Reverse signal:  (' + \
+                    str(breakout_reverse_signals[selected_trade_symbol])[0] + ', ' + \
+                    str(auto_trade_reverse_signals[selected_trade_symbol])[0] + ')\n' + \
                     'Light trading:   ' + light_trading_enabled_text + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     'Key level:       ' + key_levels_text + '\n' + \
@@ -2660,6 +2672,8 @@ try:
                                     breakout_pre_trade_balance[selected_trade_symbol]
                                 if breakout_loss_cooldown_enabled and (breakout_trade_pnl < 0):
                                     have_breakout_loss_recently[selected_trade_symbol] = True
+                                    breakout_reverse_signals[selected_trade_symbol] = \
+                                        not breakout_reverse_signals[selected_trade_symbol]
 
                         # below block is for ema_rejection_setup() and possibly key_levels_setup()
                         # to reverse trade signals accordingly in an attempt to align with market
@@ -2786,8 +2800,20 @@ try:
                             # third, check the smaller period ema_breakout_setup() for signal
                             # this setup detects trend continuation post ema_rejection_setup()
                             trade_entry_signal = ema_breakout_setup(default_trade_symbol)
+                            # lookahead reversing signal when algo mismatches market
+                            # before running through trade filter for risky entry
+                            if breakout_reverse_signals[selected_trade_symbol]:
+                                if trade_entry_signal == 'BUY':
+                                    adjusted_trade_entry_signal = 'SELL'
+                                elif trade_entry_signal == 'SELL':
+                                    adjusted_trade_entry_signal = 'BUY'
+                                elif trade_entry_signal == 'WAIT':
+                                    adjusted_trade_entry_signal = 'WAIT'
+                            else:
+                                adjusted_trade_entry_signal = trade_entry_signal
                             if market_in_potential_whipsaw_range or \
-                            previous_candles_are_risky(default_trade_symbol, trade_entry_signal):
+                            previous_candles_are_risky(default_trade_symbol, \
+                            adjusted_trade_entry_signal):
                                 trade_entry_signal = 'WAIT'
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
@@ -3126,6 +3152,7 @@ finally:
         f.write(str(auto_trade_reverse_signals[selected_trade_symbol]) + ',' + \
                 str(symbol_consecutive_losses[selected_trade_symbol]) + ',' + \
                 str(have_breakout_loss_recently[selected_trade_symbol]) + ',' + \
+                str(breakout_reverse_signals[selected_trade_symbol]) + ',' + \
                 str(symbol_snooze_time[selected_trade_symbol]) + ',' + \
                 str(auto_trade_snooze_seed_delay[selected_trade_symbol]) + ',' + \
                 total_continuous_candles_text + ',' + \
