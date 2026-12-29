@@ -2380,11 +2380,11 @@ try:
                     ', ' + str(ema_continous_candles_count) + ')\n' + 'Breakout loss:   ' + \
                     str(int(have_breakout_loss_recently[selected_trade_symbol])) + '\n' + \
                     'Rejection loss:  ' + str(symbol_consecutive_losses[selected_trade_symbol]) + \
-                    '\n' + 'Snooze minutes:  (' + str(snooze_minutes_left) + ', ' + \
-                    str(long_snooze_minutes_left) + ')\n' + \
-                    'Reverse signal:  (' + \
+                    '\nReverse signal:  (' + \
                     str(breakout_reverse_signals[selected_trade_symbol])[0] + ', ' + \
                     str(auto_trade_reverse_signals[selected_trade_symbol])[0] + ')\n' + \
+                    'Snooze minutes:  (' + str(snooze_minutes_left) + ', ' + \
+                    str(long_snooze_minutes_left) + ')\n' + \
                     'Light trading:   ' + light_trading_enabled_text + '\n' + \
                     'Volatility:      ' + volatility_description_text + '\n' + \
                     'Key level:       ' + key_levels_text + '\n' + \
