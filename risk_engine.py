@@ -2688,7 +2688,8 @@ try:
                     # from some trade samples for 1-min timeframe
                     # winning trades do not need more than this SL
                     # try reducing to save cost on losing trades
-                    empirical_cut_loss_multiplier = 0.618
+                    # set back to 1.0 from 5-min trade data
+                    empirical_cut_loss_multiplier = 1.0
 
                     # archive out the original first step on sma_reversion_setup()
                     # because this setup is countertrend and its expectancy is bad
@@ -2697,7 +2698,7 @@ try:
                     # if trade_entry_signal != 'WAIT':
                     #     latest_trade_for_symbols[default_trade_symbol] = 'sma_reversion_setup'
                     #     signal_to_execute = trade_entry_signal
-                    #     entry_cut_loss_multiplier = 1.0 * empirical_cut_loss_multiplier
+                    #     entry_cut_loss_multiplier = empirical_cut_loss_multiplier
 
                     # first, check for the uncommon major_continuation_setup() with
                     # rejection of major levels followed by snapback to another level
@@ -2722,7 +2723,7 @@ try:
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
                             signal_to_execute = trade_entry_signal
-                            entry_cut_loss_multiplier = 1.0 * empirical_cut_loss_multiplier
+                            entry_cut_loss_multiplier = empirical_cut_loss_multiplier
                         else:
                             # third, check the smaller period ema_breakout_setup() for signal
                             # this setup detects trend continuation post ema_rejection_setup()
@@ -2734,7 +2735,7 @@ try:
                                 latest_trade_for_symbols[default_trade_symbol] = \
                                     'ema_breakout_setup'
                                 signal_to_execute = trade_entry_signal
-                                entry_cut_loss_multiplier = 1.0 * empirical_cut_loss_multiplier
+                                entry_cut_loss_multiplier = empirical_cut_loss_multiplier
                             else:
                                 # fourth, check bigger period ema_rejection_setup() for signal
                                 # this setup detects the start of a new trend or continuation
@@ -2758,7 +2759,7 @@ try:
                                     latest_trade_for_symbols[default_trade_symbol] = \
                                         'ema_rejection_setup'
                                     signal_to_execute = adjusted_trade_entry_signal
-                                    entry_cut_loss_multiplier = 1.0 * \
+                                    entry_cut_loss_multiplier = \
                                         empirical_cut_loss_multiplier
                                 elif False:
                                     # disabled. this setup does not seem to have an edge,
@@ -2771,7 +2772,7 @@ try:
                                         latest_trade_for_symbols[default_trade_symbol] = \
                                             'key_levels_setup'
                                         signal_to_execute = trade_entry_signal
-                                        entry_cut_loss_multiplier = 1.0 * \
+                                        entry_cut_loss_multiplier = \
                                             empirical_cut_loss_multiplier
 
                     if trade_entry_signal != 'WAIT':
