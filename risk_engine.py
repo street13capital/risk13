@@ -2861,7 +2861,7 @@ try:
                 except:
                     # failsafe for non-standard keys for eg
                     # the arrow keys fail on Windows path
-                    key_pressed = 'NULL'
+                    key_pressed = 'q'
 
                 lot_size = next_trade_size 
 
