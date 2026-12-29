@@ -1261,8 +1261,7 @@ def price_in_whipsaw_range(symbol):
     # if a level is important, many will fight over it
     # leading to whipsaws, fake moves and tricky market
 
-    global key_levels_value_for_symbols
-    global latest_candles
+    global key_levels_value_for_symbols, latest_candles, total_ema_continuous_candles
 
     key_levels_distance_stop_loss_multiplier = 0.382
     if abs(latest_candles[1][4] - key_levels_value_for_symbols[symbol]) < \
