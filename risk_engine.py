@@ -2581,10 +2581,10 @@ try:
                                 pass
 
                         # evaluate flipping and snoozing only for ema_rejection_setup()
-                        # and key_levels_setup() because both are based on same concept
+                        # and possibly key_levels_setup() as both are based on same concept
                         # for other setups remove the account balance history added in
                         if latest_trade_for_symbols[default_trade_symbol] not in \
-                        ['ema_rejection_setup', 'key_levels_setup']:
+                        ['ema_rejection_setup']:
                             account_balance_history[selected_trade_symbol].pop()
                             # below block is specifically for ema_breakout_setup
                             # to skip a breakout trade after a losing breakout trade
@@ -2611,8 +2611,8 @@ try:
                         else:
                             # remove account balance history record for any other setups
                             # to not mess up losses tracking for ema_rejection_setup()
-                            if latest_trade_for_symbols[default_trade_symbol] != \
-                            'ema_rejection_setup':
+                            if latest_trade_for_symbols[default_trade_symbol] not in \
+                            ['ema_rejection_setup']:
                                 account_balance_history[selected_trade_symbol].pop()
                             # else apply switching of direction for ema_rejection_setup()
                             # heuristics logic to decide whether to flip trading strategy
