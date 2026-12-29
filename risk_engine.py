@@ -2609,8 +2609,10 @@ try:
                                 # further drawdown measure snoozing after specific losing streak
                                 # this condition happen only once and then be reset to 0 or +1
                                 if auto_conservative_snooze_enabled:
-                                    if symbol_total_consecutive_losses[selected_trade_symbol] == \
-                                    auto_conservative_snooze_threshold:
+                                    # check no remainder for multiple for eg 6 losses twice
+                                    # above has increment by 1 so it won't be 0 % threshold
+                                    if (symbol_total_consecutive_losses[selected_trade_symbol] % \
+                                    auto_conservative_snooze_threshold) == 0:
                                         symbol_in_explosive_snooze_time[selected_trade_symbol] = \
                                             time.monotonic() + explosive_mode_snooze_delay
                             elif closed_trade_pnl > 0:
