@@ -1275,8 +1275,17 @@ def price_in_whipsaw_range(symbol):
     # drifting movement which whipsaws around 13 ema line
     # hard to trade choppy market unless do countertrend
     # 19 Dec 9pm to 12am SGT. see issue #1 screenshot
-
     price_drifting_emas_bollinger_threshold = 0.382
+
+    # additional filter condition to this whipsaw filter
+    # if the price movement is choppy then it would touch
+    # 13ema quickly, not have 4 or more candles not touching
+    # base on original precedent and false positive example
+    # if 4 or more candles don't touch 13ema, then it won't
+    # be considered ranging but more likely trending enough
+    # can iterate and fine-tune later <= 3 seems apt now
+    candles_not_touching_13ema = 3
+
     # check the bull scenario defined by the order of emas
     if current_bollinger_for_symbols[symbol]['upper'] > \
     current_emas_for_symbols[symbol]['ema3'] > \
@@ -1288,7 +1297,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (current_bollinger_for_symbols[symbol]['upper'] - \
         current_bollinger_for_symbols[symbol]['lower']):
-            return True
+            if total_ema_continuous_candles[symbol] <= candles_not_touching_13ema:
+                return True
 
     # check the bear scenario defined by the order of emas
     if current_bollinger_for_symbols[symbol]['upper'] > \
@@ -1301,7 +1311,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (current_bollinger_for_symbols[symbol]['upper'] - \
         current_bollinger_for_symbols[symbol]['lower']):
-            return True
+            if total_ema_continuous_candles[symbol] <= candles_not_touching_13ema:
+                return True
 
     # check bull scenario again for previous set of emas
     # account for noise so if either set fits return True
@@ -1315,7 +1326,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (previous_bollinger_for_symbols[symbol]['upper'] - \
         previous_bollinger_for_symbols[symbol]['lower']):
-            return True
+            if total_ema_continuous_candles[symbol] <= candles_not_touching_13ema:
+                return True
 
     # check bear scenario again for previous set of emas
     # account for noise so if either set fits return True
@@ -1329,7 +1341,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (previous_bollinger_for_symbols[symbol]['upper'] - \
         previous_bollinger_for_symbols[symbol]['lower']):
-            return True
+            if total_ema_continuous_candles[symbol] <= candles_not_touching_13ema:
+                return True
 
     # return False if none of the scenarios for
     # key levels and price drifting fits criteria
@@ -2351,7 +2364,7 @@ try:
                     trend_bias_text += '\n[' + \
                     latest_trade_for_symbols[default_trade_symbol].upper(). \
                     replace('_', ' ').replace(' SETUP', ''). \
-                    replace('EMA ', '').replace('SMA ', '') + \
+                    replace('EMA ', '').replace('SMA ', '').replace('MAJOR ', '') + \
                     signal_to_execute_text + ']\n' + \
                     'Momentum count:  (' + str(total_continuous_candles[default_trade_symbol]) + \
                     ', ' + str(ema_continous_candles_count) + ')\n' + 'Breakout loss:   ' + \
