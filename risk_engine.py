@@ -1430,6 +1430,32 @@ def series_of_3_tails(symbol, direction):
     else:
         return False
 
+def failed_failed_break(symbol, direction, failed_break_level):
+    # check for failure of failed break in the last 3 candles sequence by
+    # taking mid of tail in previous previous candle as failed break level
+
+    set_of_candles = mt5.copy_rates_from_pos(symbol, \
+        trend_bias_timeframes[selected_trade_timeframe][1], 0, 4)
+    if set_of_candles is not None and len(set_of_candles) == 4:
+        if set_of_candles[0][0] > set_of_candles[-1][0]:
+            set_of_candles = set_of_candles[::-1]
+
+    # check for sell direction then check for buy direction
+    if direction == 'SELL':
+        if set_of_candles[0][1] < failed_break_level and \
+        set_of_candles[0][4] > failed_break_level and \
+        set_of_candles[1][4] > failed_break_level and \
+        set_of_candles[2][4] < failed_break_level:
+            return True
+    elif direction == 'BUY':
+        if set_of_candles[0][1] > failed_break_level and \
+        set_of_candles[0][4] < failed_break_level and \
+        set_of_candles[1][4] < failed_break_level and \
+        set_of_candles[2][4] > failed_break_level:
+            return True
+    else:
+        return False
+
 def previous_candles_are_risky(symbol, direction):
     # to detect rejections in the smaller timeframe
     # useful to avoid entering in larger timeframe
@@ -1496,6 +1522,10 @@ def previous_candles_are_risky(symbol, direction):
     # the immediate previous closed candle data
     immediate_previous_tail = False
     previous_previous_tail = False
+
+    # needed for failed_failed_break() test
+    previous_previous_tail_midlevel = 0
+
     for n in range(2):
         candle_open = latest_candles[n][1]
         candle_high = latest_candles[n][2]
@@ -1512,6 +1542,8 @@ def previous_candles_are_risky(symbol, direction):
                         immediate_previous_tail = True
                     elif n == 0:
                         previous_previous_tail = True
+                        previous_previous_tail_midlevel = candle_open + \
+                            ((candle_high - candle_open) / 2)
 
             # red candle with tail on top and no longer tail below
             elif candle_high > candle_open > candle_close:
@@ -1522,6 +1554,8 @@ def previous_candles_are_risky(symbol, direction):
                         immediate_previous_tail = True
                     elif n == 0:
                         previous_previous_tail = True
+                        previous_previous_tail_midlevel = candle_open + \
+                            ((candle_high - candle_open) / 2)
 
         elif direction == 'SELL':
             # red candle with tail below and no longer tail above
@@ -1533,6 +1567,8 @@ def previous_candles_are_risky(symbol, direction):
                         immediate_previous_tail = True
                     elif n == 0:
                         previous_previous_tail = True
+                        previous_previous_tail_midlevel = candle_open - \
+                            ((candle_open - candle_low) / 2)
 
             # green candle with tail below and no longer tail above
             elif candle_low < candle_open < candle_close:
@@ -1543,6 +1579,8 @@ def previous_candles_are_risky(symbol, direction):
                         immediate_previous_tail = True
                     elif n == 0:
                         previous_previous_tail = True
+                        previous_previous_tail_midlevel = candle_open - \
+                            ((candle_open - candle_low) / 2)
 
     # return risky candle if immediate previous candle
     # is a tail against the direction of trade signal
@@ -1596,6 +1634,12 @@ def previous_candles_are_risky(symbol, direction):
                     if ((candle_close - candle_open) / candle_close_low_range) < tail_threshold \
                     and (candle_open - candle_low) > (candle_high - candle_close):
                         return False
+
+            # also, check if there is an attempt to
+            # break mid of that tail, recapture it
+            # and break of that in previous candle
+            if failed_failed_break(symbol, direction, previous_previous_tail_midlevel):
+                return False
 
             return True
 
