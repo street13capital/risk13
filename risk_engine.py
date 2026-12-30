@@ -2369,10 +2369,10 @@ try:
                         time.monotonic()) / 60))
                     if symbol_total_consecutive_losses[selected_trade_symbol] >= \
                     auto_conservative_threshold:
-                        light_trading_enabled_text = 'At 25%' 
+                        light_trading_enabled_text = '(25%' 
                     else:
-                        light_trading_enabled_text = str(light_trading_enabled) 
-                    light_trading_enabled_text += ' (' + \
+                        light_trading_enabled_text = '(' + str(light_trading_enabled)[0]
+                    light_trading_enabled_text += ', ' + \
                         str(symbol_total_consecutive_losses[selected_trade_symbol]) + ')'
                     if remote_enable_auto_trading:
                         engine_remotely_disabled_text = ''
