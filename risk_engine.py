@@ -2947,9 +2947,9 @@ try:
             if key_ready:
                 if platform.system() == 'Darwin':
                     key_pressed = sys.stdin.read(1)
-                    if  == '\x1b':
+                    if key_pressed == '\x1b':
                         # clears extra character for special key like arrows
-                        while select.select([sys.stdin], [], [], 0.005)[0]:
+                        while select.select([sys.stdin], [], [], 0.01)[0]:
                             sys.stdin.read(1)
                         key_pressed = 'q'
                     else:
