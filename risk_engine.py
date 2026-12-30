@@ -2795,6 +2795,7 @@ try:
                     else:
                         # second, check for momentum using momentum_setup() for signal
                         # this setup detects a strong directional trend to trade it
+                        # by default trade reverse signal as market tends to range
                         trade_entry_signal = momentum_setup(default_trade_symbol)
                         if market_in_potential_whipsaw_range or \
                         previous_candles_are_risky(default_trade_symbol, trade_entry_signal):
@@ -2825,7 +2826,7 @@ try:
                             if trade_entry_signal != 'WAIT':
                                 latest_trade_for_symbols[default_trade_symbol] = \
                                     'ema_breakout_setup'
-                                signal_to_execute = trade_entry_signal
+                                signal_to_execute = adjusted_trade_entry_signal
                                 entry_cut_loss_multiplier = empirical_cut_loss_multiplier
                             else:
                                 # fourth, check bigger period ema_rejection_setup() for signal
