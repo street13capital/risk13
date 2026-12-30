@@ -1871,7 +1871,12 @@ def valid_trading_window(symbol):
                       [11,25],
                       [11,26],
                       [12,24],
-                      [12,25]]
+                      [12,25],
+                      [12,26],
+                      [12,27],
+                      [12,28],
+                      [12,29],
+                      [12,30]]
 
     if [current_time.month, current_time.day] in major_holidays:
         return False
