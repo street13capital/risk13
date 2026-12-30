@@ -1298,6 +1298,11 @@ def price_in_whipsaw_range(symbol):
     # can iterate and fine-tune later <= 3 seems apt now
     candles_not_touching_13ema = 3
 
+    # add in another condition, if momentum candles > 5
+    # then it isn't whipsawing but has some trending move
+    # set to 5 for now (half of 10 threshold) and iterate
+    candles_in_continuous_motion = 5
+
     # check the bull scenario defined by the order of emas
     if current_bollinger_for_symbols[symbol]['upper'] > \
     current_emas_for_symbols[symbol]['ema3'] > \
@@ -1309,7 +1314,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (current_bollinger_for_symbols[symbol]['upper'] - \
         current_bollinger_for_symbols[symbol]['lower']):
-            if total_ema_continuous_candles[symbol] <= candles_not_touching_13ema:
+            if abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema and \
+            abs(total_continuous_candles[symbol]) <= candles_in_continuous_motion:
                 return True
 
     # check the bear scenario defined by the order of emas
@@ -1323,7 +1329,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (current_bollinger_for_symbols[symbol]['upper'] - \
         current_bollinger_for_symbols[symbol]['lower']):
-            if total_ema_continuous_candles[symbol] <= candles_not_touching_13ema:
+            if abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema and \
+            abs(total_continuous_candles[symbol]) <= candles_in_continuous_motion:
                 return True
 
     # check bull scenario again for previous set of emas
@@ -1338,7 +1345,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (previous_bollinger_for_symbols[symbol]['upper'] - \
         previous_bollinger_for_symbols[symbol]['lower']):
-            if total_ema_continuous_candles[symbol] <= candles_not_touching_13ema:
+            if abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema and \
+            abs(total_continuous_candles[symbol]) <= candles_in_continuous_motion:
                 return True
 
     # check bear scenario again for previous set of emas
@@ -1353,7 +1361,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (previous_bollinger_for_symbols[symbol]['upper'] - \
         previous_bollinger_for_symbols[symbol]['lower']):
-            if total_ema_continuous_candles[symbol] <= candles_not_touching_13ema:
+            if abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema and \
+            abs(total_continuous_candles[symbol]) <= candles_in_continuous_motion:
                 return True
 
     # return False if none of the scenarios for
