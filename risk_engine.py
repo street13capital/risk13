@@ -2945,15 +2945,23 @@ try:
                 key_ready = False
 
             if key_ready:
-                try:
-                    if platform.system() == 'Darwin':
-                        key_pressed = sys.stdin.read(1).lower()
-                    elif platform.system() == 'Windows':
-                        key_pressed = msvcrt.getch().decode().lower()
-                except:
-                    # failsafe for non-standard keys for eg
-                    # the arrow keys fail on Windows path
-                    key_pressed = 'q'
+                if platform.system() == 'Darwin':
+                    key_pressed = sys.stdin.read(1)
+                    if  == '\x1b':
+                        # clears extra character for special key like arrows
+                        while select.select([sys.stdin], [], [], 0.005)[0]:
+                            sys.stdin.read(1)
+                        key_pressed = 'q'
+                    else:
+                        key_pressed = key_pressed.lower()
+                elif platform.system() == 'Windows':
+                    key_pressed = msvcrt.getch()
+                    # clears extra character for special key like arrows
+                    if key_pressed in (b'\x00', b'\xe0'):
+                        msvcrt.getch()
+                        key_pressed = 'q'
+                    else:
+                        key_pressed = key_pressed.decode().lower()
 
                 lot_size = next_trade_size 
 
