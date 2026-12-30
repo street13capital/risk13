@@ -879,10 +879,14 @@ def momentum_setup(symbol):
         del total_ema_continuous_candles[symbol]
         momentum_setup_signal = 'SELL'
 
-    # disable momentum setup because many false positives
-    # but keep running it for the metadata of the market 
-    # return momentum_setup_signal
-    return 'WAIT'
+    # reverse momentum setup because many false positives
+    # due to market's base state as ranging not trending
+    if momentum_setup_signal == 'BUY':
+        return 'SELL'
+    elif momentum_setup_signal == 'SELL':
+        return 'BUY'
+    else:
+        return 'WAIT'
 
 def update_bollinger_bands(symbol, period):
     global current_bollinger_for_symbols, previous_bollinger_for_symbols
