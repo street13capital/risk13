@@ -1,7 +1,7 @@
 ## Risk 13 Intraday Risk Engine
 
 ```
-[Risk 13 x EURUSD]
+[Risk 13 x BTCUSD]
 Maximum: 12346.56
 Current: 11776.42
 P&L:     -90.31
