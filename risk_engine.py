@@ -1314,7 +1314,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (current_bollinger_for_symbols[symbol]['upper'] - \
         current_bollinger_for_symbols[symbol]['lower']):
-            if abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema and \
+            if (symbol not in total_ema_continuous_candles or \
+            abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema) and \
             abs(total_continuous_candles[symbol]) <= candles_in_continuous_motion:
                 return True
 
@@ -1329,7 +1330,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (current_bollinger_for_symbols[symbol]['upper'] - \
         current_bollinger_for_symbols[symbol]['lower']):
-            if abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema and \
+            if (symbol not in total_ema_continuous_candles or \
+            abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema) and \
             abs(total_continuous_candles[symbol]) <= candles_in_continuous_motion:
                 return True
 
@@ -1345,7 +1347,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (previous_bollinger_for_symbols[symbol]['upper'] - \
         previous_bollinger_for_symbols[symbol]['lower']):
-            if abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema and \
+            if (symbol not in total_ema_continuous_candles or \
+            abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema) and \
             abs(total_continuous_candles[symbol]) <= candles_in_continuous_motion:
                 return True
 
@@ -1361,7 +1364,8 @@ def price_in_whipsaw_range(symbol):
         price_drifting_emas_bollinger_threshold * \
         (previous_bollinger_for_symbols[symbol]['upper'] - \
         previous_bollinger_for_symbols[symbol]['lower']):
-            if abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema and \
+            if (symbol not in total_ema_continuous_candles or \
+            abs(total_ema_continuous_candles[symbol]) <= candles_not_touching_13ema) and \
             abs(total_continuous_candles[symbol]) <= candles_in_continuous_motion:
                 return True
 
