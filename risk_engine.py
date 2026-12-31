@@ -1863,8 +1863,9 @@ def valid_trading_window(symbol):
     # Independence Day
     # Thanksgiving (for 2027)
     # Christmas Day and Eve 
-    major_holidays = [[12,31],
-                      [1,1],
+    major_holidays = [
+                      # [12,31],
+                      # [1,1],
                       [3,26],
                       [5,1],
                       [7,4],
