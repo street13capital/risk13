@@ -1873,8 +1873,8 @@ def valid_trading_window(symbol):
     # Thanksgiving (for 2027)
     # Christmas Day and Eve 
     major_holidays = [
-                      # [12,31],
-                      # [1,1],
+                      [12,31],
+                      [1,1],
                       [3,26],
                       [5,1],
                       [7,4],
@@ -2819,11 +2819,12 @@ try:
                     else:
                         # second, check for momentum using momentum_setup() for signal
                         # this setup detects a strong directional trend to trade it
-                        # by default trade reverse signal as market tends to range
+                        # but it is still too choppy and not having good expectancy
+                        # so skip this setup while continue to track its metrics
                         trade_entry_signal = momentum_setup(default_trade_symbol)
-                        if market_in_potential_whipsaw_range or \
-                        previous_candles_are_risky(default_trade_symbol, trade_entry_signal):
-                            trade_entry_signal = 'WAIT'
+                        # if market_in_potential_whipsaw_range or \
+                        # previous_candles_are_risky(default_trade_symbol, trade_entry_signal):
+                        #     trade_entry_signal = 'WAIT'
                         if trade_entry_signal != 'WAIT':
                             latest_trade_for_symbols[default_trade_symbol] = 'momentum_setup'
                             signal_to_execute = trade_entry_signal
